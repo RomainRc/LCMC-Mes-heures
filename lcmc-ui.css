@@ -79,7 +79,7 @@ button:focus-visible { outline: 3px solid #1762a9; outline-offset: 3px; }
   color: var(--navy);
   cursor: pointer;
 }
-.header-brand img { display: block; width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(17, 51, 58, .4)); }
+.header-brand img { display: block; width: 56px; height: 56px; border-radius: 20%; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(17, 51, 58, .4)); }
 .header-brand span { white-space: nowrap; font-size: 11px; font-weight: 800; line-height: 1.1; color: #fff; text-shadow: 0 1px 3px rgba(25, 39, 25, .85); }
 .header-period-group { min-width: 0; width: min(100%, 214px); justify-self: center; display: flex; flex-direction: column; align-items: center; gap: 0; }
 .header-period { position: relative; isolation: isolate; width: 100%; min-width: 0; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 0; }
@@ -279,7 +279,7 @@ dialog input, dialog select, dialog textarea { font-weight: 600; }
   .farm-header.compact-header { margin-left: -9px; margin-right: -9px; }
   .header-toolbar { padding-left: 9px; padding-right: 9px; grid-template-columns: 52px minmax(0, 1fr) 44px; gap: 2px; }
   .header-brand { width: 52px; }
-  .header-brand img { width: 43px; height: 43px; }
+  .header-brand img { width: 50px; height: 50px; }
   .header-brand span { font-size: 10px; }
   #monthPicker { font-size: 12.5px; }
   .stat-primary strong { font-size: 33px; }
@@ -296,7 +296,7 @@ dialog input, dialog select, dialog textarea { font-weight: 600; }
   .compact-header .header-art { object-position: 50% calc(32% + var(--lcmc-safe-top) * .68); }
   .header-toolbar { grid-template-columns: 150px minmax(0, 1fr) 150px; gap: 12px; padding: calc(12px + var(--lcmc-safe-top)) 16px 12px; }
   .header-brand { width: 150px; min-height: 48px; flex-direction: row; gap: 8px; }
-  .header-brand img { width: 44px; height: 44px; }
+  .header-brand img { width: 56px; height: 56px; }
   .header-brand span { font-size: 14px; }
   .header-period-group { width: min(100%, 234px); }
   .header-period { width: 100%; gap: 0; }

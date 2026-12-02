@@ -19,6 +19,7 @@ const assets = [
   'lcmc-ui.css',
   'lcmc-system-bars.js',
   'lcmc-logo.png',
+  'LCMC-icon.png',
   'lcmc-header.jpg',
   'lcmc-earth.png',
   'lcmc-nunito.woff2',

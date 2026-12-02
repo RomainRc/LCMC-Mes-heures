@@ -864,7 +864,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports=LcmcSyncCore;
   function renderHeaderSync(){
     const chip=el('headerSyncStatus'),online=navigator.onLine;
     const synced=!!session&&!!meta.last&&!syncError&&online&&syncMessage.startsWith('À jour');
-    let label=!online?'Hors ligne · saisie conservée':syncError?'Échange à réessayer':!session?'Appareils non connectés':'Synchronisation en attente';
+    let label=session?'Synchronisation en attente':'Sur cet appareil';
+    if(!online)label='Hors ligne · saisie conservée';
+    else if(conflict)label='Choix à faire dans Profil';
+    else if(syncError)label=session?'Synchronisation interrompue':'Connexion à vérifier';
     if(online&&session&&!syncError&&/Échange|Connexion|Synchronisation/.test(syncMessage))label='Synchronisation…';
     if(synced){
       const date=new Date(meta.last),age=Math.max(0,Date.now()-meta.last);
