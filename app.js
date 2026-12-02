@@ -850,7 +850,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=LcmcSyncCore;
   const panel=document.createElement('section');panel.id='lcmcSyncPanel';
   panel.innerHTML=`<h2>Mes appareils</h2><p>Retrouve tes heures, kilomètres et journées non travaillées sur ton téléphone et ta tablette avec le même compte.</p>
   <p id="lcmcSyncStatus" role="status" aria-live="polite"></p>
-  <form id="lcmcSyncForm"><label>Adresse e-mail<input id="lcmcSyncEmail" type="email" autocomplete="username" value="romain.rince1993@gmail.com" required></label>
+  <form id="lcmcSyncForm"><label>Adresse e-mail<input id="lcmcSyncEmail" type="email" autocomplete="username" placeholder="Ton adresse e-mail" required></label>
   <label>Mot de passe<input id="lcmcSyncPassword" type="password" autocomplete="current-password" minlength="6" required></label>
   <div class="lcmc-sync-actions"><button type="submit">Se connecter</button><button type="button" id="lcmcSyncCreate">Créer mon compte</button></div>
   <p>Crée ton compte une seule fois, puis connecte-toi avec les mêmes identifiants sur l’autre appareil.</p></form>
