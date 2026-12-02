@@ -30,9 +30,9 @@ async function monochrome(art) {
 
 async function build() {
   // Toile Android de 108 dp à 4x. Le visuel de 62 dp est décalé de 1 dp
-  // vers le haut et la droite pour protéger le trèfle dans le cercle sûr de 66 dp.
+  // vers le haut et la gauche pour protéger le trèfle dans le cercle sûr de 66 dp.
   const graphic = await sharp(source).resize(248, 248).removeAlpha().png().toBuffer();
-  const art = await sharp(graphic).extend({ left: 96, right: 88, top: 88, bottom: 96, extendWith: 'copy' }).png().toBuffer();
+  const art = await sharp(graphic).extend({ left: 88, right: 96, top: 88, bottom: 96, extendWith: 'copy' }).png().toBuffer();
   const visible = await sharp(art).extract({ left: 72, top: 72, width: 288, height: 288 }).png().toBuffer();
   await writeResource('drawable-nodpi', 'lcmc_launcher_monochrome.png', await monochrome(art));
   await writeResource('values', 'lcmc_launcher_colors.xml', '<resources><color name="lcmc_launcher_blue">#073D82</color></resources>\n');
