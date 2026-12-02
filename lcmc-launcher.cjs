@@ -35,6 +35,7 @@ async function build() {
   const art = await sharp(graphic).extend({ left: 96, right: 88, top: 88, bottom: 96, extendWith: 'copy' }).png().toBuffer();
   const visible = await sharp(art).extract({ left: 72, top: 72, width: 288, height: 288 }).png().toBuffer();
   await writeResource('drawable-nodpi', 'lcmc_launcher_monochrome.png', await monochrome(art));
+  await writeResource('values', 'lcmc_launcher_colors.xml', '<resources><color name="lcmc_launcher_blue">#073D82</color></resources>\n');
 
   for (const [density, scale] of Object.entries(densities)) {
     const folder = `mipmap-${density}`;
@@ -49,7 +50,7 @@ async function build() {
 
   for (const api of [26, 33]) {
     const mono = api === 33 ? '  <monochrome android:drawable="@drawable/lcmc_launcher_monochrome"/>\n' : '';
-    const xml = `<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n  <background android:drawable="#073D82"/>\n  <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n${mono}</adaptive-icon>\n`;
+    const xml = `<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n  <background android:drawable="@color/lcmc_launcher_blue"/>\n  <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n${mono}</adaptive-icon>\n`;
     for (const name of ['ic_launcher.xml', 'ic_launcher_round.xml']) {
       await writeResource(`mipmap-anydpi-v${api}`, name, xml);
     }
