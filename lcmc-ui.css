@@ -347,9 +347,10 @@ dialog input, dialog select, dialog textarea { font-weight: 600; }
 .client-summary { margin: 0 0 10px; padding: 10px 12px 12px; border: 1px solid rgba(255,255,255,.9); touch-action: pan-y pinch-zoom; }
 .client-summary-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
 .client-summary h2 { margin: 0; color: var(--navy); font-size: clamp(16px,4.2vw,20px); font-weight: 900; line-height: 1.15; }
-.client-summary h3 { margin: 4px 0 9px; color: var(--green); font-size: clamp(15px,4.3vw,19px); line-height: 1.2; overflow-wrap: anywhere; }
-.client-summary-nav { display: flex; flex: none; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.client-summary-nav button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: #eaf5e9; color: var(--green); cursor: pointer; }
+.client-summary h3 { margin: 0; min-width: 0; text-align: center; color: var(--green); font-size: clamp(15px,4.3vw,19px); line-height: 1.2; overflow-wrap: anywhere; }
+.client-summary-position { color: var(--muted); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.client-summary-nav { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; align-items: center; gap: 8px; margin: 2px 0 9px; }
+.client-summary-nav button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid #b9d1c2; border-radius: 50%; background: #eaf5e9; color: var(--green); cursor: pointer; }
 .client-summary-nav button:disabled { opacity: .4; cursor: default; }
 .client-summary-nav .ui-icon { width: 19px; height: 19px; }
 .client-summary-prev .ui-icon { transform: rotate(180deg); }

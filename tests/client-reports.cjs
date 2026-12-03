@@ -95,9 +95,19 @@ async function checkUi() {
     swipe(-100,3);expect(named()==='Ferme C'&&select('homeClientWeekRevenue').textContent===euro(80),'Glissement vers le troisième client incorrect.');
     swipe(100,-5);expect(named()==='Confidentiel B','Le glissement dans l’autre sens doit revenir au client précédent.');
     select('homeClientPrev').click();expect(named()==='Ferme A'&&select('statRevenue').textContent===monthTotal,'Les flèches doivent agir uniquement sur le bilan par client.');
+    state.entries=state.entries.filter(row=>row.farmId==='a');renderAll();
+    const previous=select('homeClientPrev'),next=select('homeClientNext');
+    const nameBox=select('homeClientName').getBoundingClientRect();
+    expect(previous.getBoundingClientRect().right<=nameBox.left&&next.getBoundingClientRect().left>=nameBox.right&&next.getBoundingClientRect().height>=44,'Les deux flèches doivent encadrer le nom affiché.');
+    previous.click();
+    expect(named()==='Ferme C'&&select('homeClientWeekHours').textContent==='0 h'&&select('homeClientWeekRevenue').textContent===euro(0),'La flèche gauche doit atteindre le dernier client, même sans heures.');
+    next.click();expect(named()==='Ferme A'&&select('homeClientPosition').textContent==='1 / 3','La flèche droite doit revenir au premier client.');
     activeMonth=localDate('2025-12-01');state.entries=[entry('old','c','2025-12-31'),entry('year','b','2026-01-01')];renderAll();
-    expect(select('homeClientPosition').textContent==='1 / 2'&&select('homeClientDayLabel').textContent!=='Aujourd’hui','La semaine d’un mois passé doit pouvoir traverser le Nouvel An.');
+    expect(select('homeClientPosition').textContent==='1 / 3'&&select('homeClientDayLabel').textContent!=='Aujourd’hui','La semaine d’un mois passé doit pouvoir traverser le Nouvel An.');
     state.entries=[];renderAll();expect(!select('homeClientEmpty').hidden&&select('homeClientDetails').hidden&&select('homeClientNav').hidden,'État vide du bilan manquant.');
+    activeMonth=localDate(today);state.farms=state.farms.slice(0,1);renderAll();
+    expect(named()==='Ferme A'&&!select('homeClientDetails').hidden&&previous.disabled&&next.disabled,'Avec un seul client sans heures, la fiche reste visible et les flèches sont désactivées.');
+    state.farms=[];renderAll();expect(!select('homeClientEmpty').hidden&&select('homeClientDetails').hidden,'Accueil vide après retrait du dernier client.');
     document.documentElement.dataset.clientTests='passed';
   } catch (error) { document.documentElement.dataset.clientTests=error.stack||error.message; }
 }

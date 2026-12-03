@@ -249,6 +249,12 @@ function renderHomeClients(){
     if(!clients.has(entry.farmId))clients.set(entry.farmId,[]);
     clients.get(entry.farmId).push(entry);
   }
+  // Les fiches sans saisie restent consultables après celles travaillées dans la semaine.
+  if(date){
+    for(const farm of state.farms){
+      if(!clients.has(farm.id))clients.set(farm.id,[]);
+    }
+  }
   const summary=homeClientSummary;
   const selected=summary.clients[summary.index]?.[0];
   const context=`${date}/${entries[0]?.id||''}`;
@@ -259,7 +265,8 @@ function renderHomeClients(){
   $('#homeClientEmpty').textContent=currentMonth?'Aucune heure enregistrée cette semaine.':'Aucune heure enregistrée pour ce mois.';
   $('#homeClientDetails').hidden=!clients.size;
   $('#homeClientEmpty').hidden=!!clients.size;
-  $('#homeClientNav').hidden=clients.size<2;
+  $('#homeClientNav').hidden=!clients.size;
+  $('#homeClientPosition').hidden=clients.size<2;
   if(!clients.size)return;
   const shortDate={day:'numeric',month:'short'};
   $('#homeClientDayLabel').textContent=date===today?'Aujourd’hui':formatDate(date,shortDate);
@@ -278,15 +285,15 @@ function showHomeClient(){
   $('#homeClientWeekHours').textContent=sumHours(entries);
   $('#homeClientWeekRevenue').textContent=euro(totalRevenue(entries));
   $('#homeClientPosition').textContent=`${index+1} / ${clients.length}`;
-  $('#homeClientPrev').disabled=index===0;
-  $('#homeClientNext').disabled=index===clients.length-1;
+  $('#homeClientPrev').disabled=clients.length<2;
+  $('#homeClientNext').disabled=clients.length<2;
 }
 
 function moveHomeClient(delta){
   const summary=homeClientSummary;
-  const index=summary.index+delta;
-  if(index<0||index>=summary.clients.length)return;
-  summary.index=index;
+  const count=summary.clients.length;
+  if(count<2)return;
+  summary.index=(summary.index+delta+count)%count;
   showHomeClient();
 }
 
