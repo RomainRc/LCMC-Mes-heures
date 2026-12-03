@@ -66,6 +66,21 @@ async function checkUi() {
     expect(generalPdf.includes(hex('Employeur / notes'))&&select('clientReportTitle').textContent==='Relevé employeur','La préférence doit être appliquée aux relevés et au PDF général.');
     switchTo('client');
     expect(generalPdf.includes(hex('Camille Martin'))&&!generalPdf.includes(hex('Romain Rincé')),'Le PDF général doit utiliser le profil saisi.');
+    const shifts=['16:15','08:01','08:02'].map((end,i)=>({...entry('decimal'+i,'a',day),morningEnd:end,breakMinutes:i===2?1:0,hourlyRate:25}));
+    const totalLabel='8 h 17 (8,28 h)';
+    for(const id of [null,'a']){
+      const report=buildHoursPdf(shifts,localDate(day),id);
+      for(const label of ['8 h 15 (8,25 h)','0 h 01 (0,02 h)',totalLabel]){
+        expect(report.includes(hex(label)),'Durée absente du relevé : '+label);
+      }
+      if(id)expect(report.includes(hex('207,09 EUR')),'Le montant utilise toujours les minutes travaillées.');
+    }
+    let markup='';const previousOpen=window.open;
+    try{
+      window.open=()=>({document:{open(){},write(value){markup+=value},close(){}},focus(){},print(){}});
+      browserPrintClient(shifts,'a','2026-12');
+    }finally{window.open=previousOpen}
+    expect(markup.includes('8 h 15 (8,25 h)')&&markup.includes(totalLabel),'Les deux formats doivent aussi figurer sur l’impression depuis le navigateur.');
     const busyMonth=Array.from({length:95},(_,i)=>({...entry('many'+i,'a',day),notes:'Intervention '+i}));
     expect(!/\/Count 1\b/.test(buildHoursPdf(busyMonth,localDate(day),'a')),'Un long relevé client doit être paginé.');
     select('clientReportDialog').close();

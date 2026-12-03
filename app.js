@@ -769,6 +769,15 @@ if('serviceWorker'in navigator&&!window.Capacitor?.isNativePlatform?.())window.a
 if(document.modelContext?.registerTool){document.modelContext.registerTool({name:'add_work_entry',title:'Ajouter une journée de travail',description:'Enregistre des horaires de travail dans l’application LCMC.',inputSchema:{type:'object',properties:{date:{type:'string'},farmId:{type:'string'},morningStart:{type:'string'},morningEnd:{type:'string'},afternoonStart:{type:'string'},afternoonEnd:{type:'string'},breakMinutes:{type:'number'},notes:{type:'string'}},required:['date','farmId'],additionalProperties:false},annotations:{readOnlyHint:false,untrustedContentHint:false},execute(input){const e={id:crypto.randomUUID(),morningStart:'',morningEnd:'',afternoonStart:'',afternoonEnd:'',breakMinutes:0,notes:'',...input};if(!activeFarms().some(f=>f.id===e.farmId)||hoursFor(e)<=0)throw new Error('Exploitation ou horaires invalides');state.entries.push(e);state.lastFarmId=e.farmId;state.lastEntryId=e.id;saveState();return{id:e.id,totalHours:hoursFor(e)}}}).catch?.(()=>{})}
 renderAll();
 
+function reportMinutes(entries){
+  return entries.reduce((sum,entry)=>sum+Math.round(hoursFor(entry)*60),0);
+}
+function reportDuration(minutes){
+  const hours=Math.floor(minutes/60),remainder=String(minutes%60).padStart(2,'0');
+  const decimal=(minutes/60).toFixed(2).replace('.',',');
+  return `${hours} h ${remainder} (${decimal} h)`;
+}
+
 // Un seul tableau détaillé sur une feuille A4, même avec plusieurs clients par jour.
 function buildHoursPdf(entries, monthDate=activeMonth, clientId=null) {
   const year=monthDate.getFullYear(),month=monthDate.getMonth();
@@ -777,10 +786,9 @@ function buildHoursPdf(entries, monthDate=activeMonth, clientId=null) {
   const byDate=new Map(days.map(day=>[day.date,day]));
   for(const entry of entries)if(!clientId||entry.farmId===clientId)byDate.get(entry.date)?.entries.push(entry);
   const included=days.flatMap(day=>day.entries);
-  const totalMinutes=included.reduce((sum,entry)=>sum+Math.round(hoursFor(entry)*60),0);
+  const totalDuration=reportDuration(reportMinutes(included));
   const totalKmTenths=included.reduce((sum,entry)=>sum+Math.round(kilometresFor(entry)*10),0);
   const weekdayNames=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
-  const duration=minutes=>`${Math.floor(minutes/60)} h ${String(minutes%60).padStart(2,'0')}`;
   const distance=tenths=>(tenths/10).toLocaleString('fr-FR',{maximumFractionDigits:1});
   const navy='#203E53',green='#55782D',muted='#64716B',line='#CBD4CE',red='#AF3946';
   const rgb=value=>[1,3,5].map(i=>(parseInt(value.slice(i,i+2),16)/255).toFixed(3)).join(' ');
@@ -819,7 +827,7 @@ function buildHoursPdf(entries, monthDate=activeMonth, clientId=null) {
   const clientIds=[...new Set(included.map(entry=>entry.farmId))];
   const clientCodes=new Map(clientIds.map((id,index)=>[id,'C'+(index+1)]));
   const legendText=clientIds.map(id=>clientCodes.get(id)+' = '+getFarm(id).name).join(' ; ');
-  const portraitBounds=[24,102,277,316,355,394,433,461,518,571];
+  const portraitBounds=[24,100,255,293,331,369,407,436,535,571];
   const layouts=[
     {width:595,height:842,bounds:portraitBounds,legend:[]},
     {width:595,height:842,bounds:portraitBounds,legend:wrap(legendText,547,8.5)}
@@ -903,14 +911,15 @@ function buildHoursPdf(entries, monthDate=activeMonth, clientId=null) {
     layout.legend.forEach((value,index)=>text(value,left,layout.height-83-index*12,8.5,false,muted));
     box(left,bodyTop,tableWidth,headerHeight,'#EAF0E4');
     text('Jour',center(0),top-21,10,true,navy,'center');
-    text(clientId?'Taux horaire / montant / notes':`${capitalize(contactNoun())} / notes`,center(1),top-21,10,true,navy,'center');
+    const detailLabel=clientId?'Taux horaire / montant / notes':`${capitalize(contactNoun())} / notes`;
+    text(detailLabel,center(1),top-21,columnSize(detailLabel,1,10,true),true,navy,'center');
     text('Matin',(bounds[2]+bounds[4])/2,top-11,10,true,navy,'center');
     text('Après-midi',(bounds[4]+bounds[6])/2,top-11,10,true,navy,'center');
     for(const [column,label] of [[2,'Début'],[3,'Fin'],[4,'Début'],[5,'Fin']])text(label,center(column),top-27,9,true,navy,'center');
     text('Pause',center(6),top-12,8.5,true,navy,'center');
     text('(min)',center(6),top-27,8,false,navy,'center');
-    text('Total',center(7),top-12,10,true,navy,'center');
-    text('heures',center(7),top-27,9,false,navy,'center');
+    text('Heures',center(7),top-12,10,true,navy,'center');
+    text('h / min (centièmes)',center(7),top-27,8,false,navy,'center');
     text('Km',center(8),top-21,10,true,navy,'center');
     rule(bounds[2],top-16,bounds[6],top-16);
     rule(left,top,right,top);rule(left,bodyTop,right,bodyTop);
@@ -924,7 +933,7 @@ function buildHoursPdf(entries, monthDate=activeMonth, clientId=null) {
       text(dateLabel,left+4,cellY,columnSize(dateLabel,0,8.5*fontScale),false,color);
       row.clientLines.forEach((detail,index)=>text(detail,bounds[1]+6,y-index*9.7*fontScale,8.5*fontScale,false,color));
       const entry=row.entry;
-      const values=entry?[entry.morningStart||'-',entry.morningEnd||'-',entry.afternoonStart||'-',entry.afternoonEnd||'-',String(Number(entry.breakMinutes)||0),duration(Math.round(hoursFor(entry)*60)),distance(Math.round(kilometresFor(entry)*10))]:Array(7).fill('-');
+      const values=entry?[entry.morningStart||'-',entry.morningEnd||'-',entry.afternoonStart||'-',entry.afternoonEnd||'-',String(Number(entry.breakMinutes)||0),reportDuration(Math.round(hoursFor(entry)*60)),distance(Math.round(kilometresFor(entry)*10))]:Array(7).fill('-');
       values.forEach((value,index)=>text(value,center(index+2),cellY,columnSize(value,index+2,(index===5?9.5:9)*fontScale,index===5&&!!entry),index===5&&!!entry,color,'center'));
       rowTop-=row.height;rule(left,rowTop,right,rowTop);
     }
@@ -933,7 +942,7 @@ function buildHoursPdf(entries, monthDate=activeMonth, clientId=null) {
       box(left,rowTop-totalsHeight,tableWidth,totalsHeight,'#EAF0E4');
       text('TOTAL DU MOIS',left+10,rowTop-20,12,true,green);
       if(clientId)text(totalRevenue(included).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' EUR',bounds[6]-8,rowTop-20,12,true,navy,'right');
-      text(duration(totalMinutes),center(7),rowTop-20,columnSize(duration(totalMinutes),7,12,true),true,navy,'center');
+      text(totalDuration,center(7),rowTop-20,columnSize(totalDuration,7,12,true),true,navy,'center');
       text(distance(totalKmTenths),center(8),rowTop-20,columnSize(distance(totalKmTenths),8,12,true),true,navy,'center');
       [left,bounds[7],bounds[8],right].forEach(x=>rule(x,rowTop,x,rowTop-totalsHeight));
       rule(left,rowTop-totalsHeight,right,rowTop-totalsHeight);
@@ -1045,9 +1054,9 @@ function refreshClientReport(){
 function reportNotice(message){const el=$('#clientReportResult');el.textContent=message;el.hidden=false}
 function browserPrintClient(entries,id,month){
   const popup=window.open('','_blank');if(!popup)throw Error('Autorise la fenêtre d’impression dans ton navigateur.');
-  const farm=getFarm(id),rows=entries.map(e=>`<tr><td>${escapeHtml(formatDate(e.date,{day:'2-digit',month:'2-digit'}))}</td><td>${escapeHtml(formatSchedule(e))}</td><td>${Number(e.breakMinutes)||0}</td><td>${displayHours(hoursFor(e))}</td><td>${displayKm(kilometresFor(e))}</td><td>${euro(appliedRate(e))}</td><td>${euro(amountCents(e)/100)}</td><td>${escapeHtml(e.notes||'')}</td></tr>`).join('');
+  const farm=getFarm(id),rows=entries.map(e=>`<tr><td>${escapeHtml(formatDate(e.date,{day:'2-digit',month:'2-digit'}))}</td><td>${escapeHtml(formatSchedule(e))}</td><td>${Number(e.breakMinutes)||0}</td><td>${reportDuration(Math.round(hoursFor(e)*60))}</td><td>${displayKm(kilometresFor(e))}</td><td>${euro(appliedRate(e))}</td><td>${euro(amountCents(e)/100)}</td><td>${escapeHtml(e.notes||'')}</td></tr>`).join('');
   const author=[state.profile.name,state.profile.company,state.profile.town].filter(Boolean).join(' · ');
-  popup.document.open();popup.document.write(`<!doctype html><html lang="fr"><meta charset="utf-8"><title>Relevé de ${escapeHtml(farm.name)}</title><style>@page{size:A4 portrait;margin:13mm}body{font:12px system-ui;color:#203e53}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5px;border-bottom:1px solid #bbb;overflow-wrap:anywhere}tr{break-inside:avoid}thead{display:table-header-group}</style><h1>${escapeHtml(farm.name)}</h1><p>${pdfMonthLabel(month)} · Relevé d’heures</p>${author?`<p>${escapeHtml(author)}</p>`:''}<table><thead><tr>${['Jour','Horaires','Pause (min)','Heures','Km','Taux horaire','Montant','Notes'].map(t=>'<th>'+t+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table><p><b>Total du mois · ${displayHours(entries.reduce((h,e)=>h+hoursFor(e),0))} · ${displayKm(totalKm(entries))} · ${euro(totalRevenue(entries))}</b></p></html>`);popup.document.close();popup.focus();popup.print();
+  popup.document.open();popup.document.write(`<!doctype html><html lang="fr"><meta charset="utf-8"><title>Relevé de ${escapeHtml(farm.name)}</title><style>@page{size:A4 portrait;margin:13mm}body{font:12px system-ui;color:#203e53}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5px;border-bottom:1px solid #bbb;overflow-wrap:anywhere}tr{break-inside:avoid}thead{display:table-header-group}</style><h1>${escapeHtml(farm.name)}</h1><p>${pdfMonthLabel(month)} · Relevé d’heures</p>${author?`<p>${escapeHtml(author)}</p>`:''}<table><thead><tr>${['Jour','Horaires','Pause (min)','Heures (centièmes)','Km','Taux horaire','Montant','Notes'].map(t=>'<th>'+t+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table><p><b>Total du mois · ${reportDuration(reportMinutes(entries))} · ${displayKm(totalKm(entries))} · ${euro(totalRevenue(entries))}</b></p></html>`);popup.document.close();popup.focus();popup.print();
 }
 async function printClientReport(){
   const {id,month,entries}=clientReportData();if(!entries.length)return;
