@@ -343,3 +343,24 @@ dialog input, dialog select, dialog textarea { font-weight: 600; }
 #farmForm .inline-check input { width: auto; flex: none; }
 #clientReportSummary, #absencePreview, #clientReportResult { margin: 0; overflow-wrap: anywhere; }
 #clientReportResult { color: #1b6347; white-space: pre-line; }
+
+.client-summary { margin: 0 0 10px; padding: 10px 12px 12px; border: 1px solid rgba(255,255,255,.9); touch-action: pan-y pinch-zoom; }
+.client-summary-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
+.client-summary h2 { margin: 0; color: var(--navy); font-size: clamp(16px,4.2vw,20px); font-weight: 900; line-height: 1.15; }
+.client-summary h3 { margin: 4px 0 9px; color: var(--green); font-size: clamp(15px,4.3vw,19px); line-height: 1.2; overflow-wrap: anywhere; }
+.client-summary-nav { display: flex; flex: none; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.client-summary-nav button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: #eaf5e9; color: var(--green); cursor: pointer; }
+.client-summary-nav button:disabled { opacity: .4; cursor: default; }
+.client-summary-nav .ui-icon { width: 19px; height: 19px; }
+.client-summary-prev .ui-icon { transform: rotate(180deg); }
+.client-summary-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.client-summary-table th, .client-summary-table td { padding: 5px 3px; text-align: right; overflow-wrap: anywhere; }
+.client-summary-table th:first-child { width: 42%; padding-left: 0; text-align: left; }
+.client-summary-table th:nth-child(2) { width: 22%; }
+.client-summary-table thead th { padding-top: 0; color: var(--muted); font-size: clamp(10px,2.7vw,12px); }
+.client-summary-table tbody tr { border-top: 1px solid var(--line); }
+.client-summary-table tbody th { color: var(--navy); font-size: 13px; }
+.client-summary-table tbody th span { display: block; color: var(--muted); font-size: 10px; }
+.client-summary-table td { color: #092e25; font-size: clamp(13px,3.8vw,18px); font-weight: 900; font-variant-numeric: tabular-nums; }
+.client-summary-empty { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+@media (min-width: 700px) { .client-summary { margin-bottom: 14px; padding: 12px 16px 14px; } }

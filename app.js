@@ -183,6 +183,86 @@ function renderStats(){
   $('#monthPicker').textContent=`${capitalize(monthNames[activeMonth.getMonth()])} ${activeMonth.getFullYear()}`;
   ['statHours','statRevenue','monthlyKilometres','statAverage'].forEach(id=>$(`#${id}`).classList.toggle('stat-value-long',$(`#${id}`).textContent.length>8));
 }
+const homeClientSummary={clients:[],index:0,context:'',date:''};
+
+function renderHomeClients(){
+  const today=isoDate(new Date());
+  const currentMonth=today.startsWith(isoDate(activeMonth).slice(0,7));
+  // En consultant un mois passé, ouvrir la semaine de sa dernière journée travaillée.
+  const date=currentMonth?today:monthEntries().reduce((latest,entry)=>entry.date>latest?entry.date:latest,'');
+  const week=absenceDates(date,'week');
+  const [monday]=week,sunday=week.at(-1);
+  const entries=week.length?state.entries.filter(entry=>entry.date>=monday&&entry.date<=sunday):[];
+  entries.sort((a,b)=>Number(b.date===date)-Number(a.date===date)||b.date.localeCompare(a.date)
+    ||Number(b.id===state.lastEntryId)-Number(a.id===state.lastEntryId)
+    ||(b.afternoonEnd||b.morningEnd||'').localeCompare(a.afternoonEnd||a.morningEnd||''));
+  const clients=new Map();
+  for(const entry of entries){
+    if(!clients.has(entry.farmId))clients.set(entry.farmId,[]);
+    clients.get(entry.farmId).push(entry);
+  }
+  const summary=homeClientSummary;
+  const selected=summary.clients[summary.index]?.[0];
+  const context=`${date}/${entries[0]?.id||''}`;
+  summary.clients=[...clients];
+  summary.index=context===summary.context?Math.max(0,summary.clients.findIndex(([id])=>id===selected)):0;
+  summary.context=context;
+  summary.date=date;
+  $('#homeClientEmpty').textContent=currentMonth?'Aucune heure enregistrée cette semaine.':'Aucune heure enregistrée pour ce mois.';
+  $('#homeClientDetails').hidden=!clients.size;
+  $('#homeClientEmpty').hidden=!!clients.size;
+  $('#homeClientNav').hidden=clients.size<2;
+  if(!clients.size)return;
+  const shortDate={day:'numeric',month:'short'};
+  $('#homeClientDayLabel').textContent=date===today?'Aujourd’hui':formatDate(date,shortDate);
+  $('#homeClientWeekLabel').textContent=`${formatDate(monday,shortDate)} – ${formatDate(sunday,shortDate)}`;
+  showHomeClient();
+}
+
+function showHomeClient(){
+  const {clients,index,date}=homeClientSummary;
+  const [id,entries]=clients[index];
+  const today=entries.filter(entry=>entry.date===date);
+  const sumHours=rows=>displayHours(rows.reduce((minutes,row)=>minutes+Math.round(hoursFor(row)*60),0)/60);
+  $('#homeClientName').textContent=getFarm(id).name;
+  $('#homeClientDayHours').textContent=sumHours(today);
+  $('#homeClientDayRevenue').textContent=euro(totalRevenue(today));
+  $('#homeClientWeekHours').textContent=sumHours(entries);
+  $('#homeClientWeekRevenue').textContent=euro(totalRevenue(entries));
+  $('#homeClientPosition').textContent=`${index+1} / ${clients.length}`;
+  $('#homeClientPrev').disabled=index===0;
+  $('#homeClientNext').disabled=index===clients.length-1;
+}
+
+function moveHomeClient(delta){
+  const summary=homeClientSummary;
+  const index=summary.index+delta;
+  if(index<0||index>=summary.clients.length)return;
+  summary.index=index;
+  showHomeClient();
+}
+
+const clientCard=$('#homeClientSummary');
+let clientSwipe=null;
+$('#homeClientPrev').onclick=()=>moveHomeClient(-1);
+$('#homeClientNext').onclick=()=>moveHomeClient(1);
+clientCard.addEventListener('pointerdown',event=>{
+  if(!event.isPrimary||event.button!==0||event.target.closest('button')||homeClientSummary.clients.length<2)return;
+  clientSwipe={id:event.pointerId,x:event.clientX,y:event.clientY};
+});
+clientCard.addEventListener('pointerup',event=>{
+  if(clientSwipe?.id!==event.pointerId)return;
+  const x=event.clientX-clientSwipe.x,y=event.clientY-clientSwipe.y;
+  clientSwipe=null;
+  if(Math.abs(x)>=40&&Math.abs(x)>1.4*Math.abs(y))moveHomeClient(x<0?1:-1);
+});
+clientCard.addEventListener('pointercancel',event=>{if(clientSwipe?.id===event.pointerId)clientSwipe=null});
+clientCard.addEventListener('keydown',event=>{
+  if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+  event.preventDefault();
+  moveHomeClient(event.key==='ArrowLeft'?-1:1);
+});
+
 function renderHomeDayOff(){
   const today=isoDate(new Date()),worked=state.entries.some(entry=>entry.date===today),off=isNonWorkingDay(today),button=$('#homeDayOff');
   button.disabled=false;button.classList.toggle('is-day-off',off);button.setAttribute('aria-pressed',String(off));
@@ -283,8 +363,8 @@ function renderSelectedDay(){
   const add=$('#addSelectedDayHours');if(add)add.onclick=()=>openEntry(selectedDate);
   bindEditButtons();$$('[data-delete]').forEach(button=>button.onclick=()=>requestEntryDeletion([button.dataset.delete]));
 }
-function renderAll(){renderStats();renderRecent();renderFarms();renderCalendar();renderHomeDayOff();renderRepeatShortcut();$('#rateInput').value=state.rate;$('#todayLabel').textContent=capitalize(new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}));renderPdfMonthPicker();document.dispatchEvent(new Event('lcmc:state-rendered'))}
-function navigate(view){$$('.view').forEach(v=>v.classList.toggle('active',v.id===`${view}View`));$$('.nav-button').forEach(button=>{const active=button.dataset.view===view;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')});scrollTo({top:0,behavior:'auto'});if(view==='calendar')renderCalendar()}
+function renderAll(){renderStats();renderHomeClients();renderRecent();renderFarms();renderCalendar();renderHomeDayOff();renderRepeatShortcut();$('#rateInput').value=state.rate;$('#todayLabel').textContent=capitalize(new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}));renderPdfMonthPicker();document.dispatchEvent(new Event('lcmc:state-rendered'))}
+function navigate(view){$$('.view').forEach(v=>v.classList.toggle('active',v.id===`${view}View`));$$('.nav-button').forEach(button=>{const active=button.dataset.view===view;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')});scrollTo({top:0,behavior:'auto'});if(view==='calendar')renderCalendar();else if(view==='home')renderHomeClients()}
 function lastReusableEntry(){
   const active=new Set(activeFarms().map(farm=>farm.id));
   const entries=state.entries.filter(entry=>active.has(entry.farmId));
@@ -920,7 +1000,7 @@ $('#exportButton').insertAdjacentElement('beforebegin',calendarPdf);
 renderPdfMonthPicker();
 let versionLabel=$('#appVersion');
 if(!versionLabel){versionLabel=document.createElement('p');versionLabel.className='privacy-note';$('#profileView').appendChild(versionLabel);}
-versionLabel.textContent='Version 02.11.2026 · PDF portrait aéré';
+versionLabel.textContent='Version 03.12.2026 · Bilan par client';
 
 // Fusion a trois versions : base synchronisee, appareil, serveur.
 const LcmcSyncCore = (() => {

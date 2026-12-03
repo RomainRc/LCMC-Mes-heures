@@ -37,6 +37,36 @@ async function checkUi() {
     expect(pdf.startsWith('%PDF-1.4')&&pdf.includes(hex('Ferme A'))&&pdf.includes(hex('63,50 EUR'))&&!pdf.includes(hex('Confidentiel B'))&&!pdf.includes(hex('Formation privée')),'Le relevé client est incomplet ou contient des données privées.');
     const busyMonth=Array.from({length:95},(_,i)=>({...entry('many'+i,'a',day),notes:'Intervention '+i}));
     expect(!/\/Count 1\b/.test(buildHoursPdf(busyMonth,localDate(day),'a')),'Un long relevé client doit être paginé.');
+    select('clientReportDialog').close();
+    const today=isoDate(new Date());
+    const week=absenceDates(today,'week');
+    const otherDay=week.find(date=>date!==today);
+    activeMonth=localDate(today.slice(0,7)+'-01');
+    state.farms.push({id:'c',name:'Ferme C',town:'',color:'#28755b',hourlyRate:40});
+    state.entries=[{...entry('todayA','a',today),hourlyRate:25},{...entry('weekA','a',otherDay),hourlyRate:31.75},entry('weekB','b',otherDay),entry('weekC','c',otherDay)];
+    state.lastEntryId='todayA';
+    saveState();
+    document.querySelector('.nav-button[data-view="home"]').click();
+    const card=select('homeClientSummary');
+    const named=()=>select('homeClientName').textContent;
+    const swipe=(x,y)=>{
+      const opts={bubbles:true,pointerType:'touch',pointerId:11,isPrimary:true,button:0};
+      card.dispatchEvent(new PointerEvent('pointerdown',{...opts,clientX:150,clientY:100}));
+      card.dispatchEvent(new PointerEvent('pointerup',{...opts,clientX:150+x,clientY:100+y}));
+    };
+    expect(named()==='Ferme A'&&select('homeClientDayLabel').textContent==='Aujourd’hui','Le dernier client du jour doit apparaître par défaut.');
+    expect(select('homeClientDayHours').textContent==='2 h'&&select('homeClientDayRevenue').textContent===euro(50),'Le bilan du jour doit utiliser le tarif de la saisie.');
+    expect(select('homeClientWeekHours').textContent==='4 h'&&select('homeClientWeekRevenue').textContent===euro(113.5),'Le total hebdomadaire doit cumuler les saisies de ce seul client.');
+    const monthTotal=select('statRevenue').textContent;
+    swipe(-100,9);expect(named()==='Confidentiel B'&&select('homeClientDayHours').textContent==='0 h','Glissement vers le deuxième client ou remise à zéro du jour incorrect.');
+    swipe(-45,90);expect(named()==='Confidentiel B','Un défilement vertical ne doit pas changer de client.');
+    renderAll();expect(named()==='Confidentiel B','Le rafraîchissement doit conserver le client choisi.');
+    swipe(-100,3);expect(named()==='Ferme C'&&select('homeClientWeekRevenue').textContent===euro(80),'Glissement vers le troisième client incorrect.');
+    swipe(100,-5);expect(named()==='Confidentiel B','Le glissement dans l’autre sens doit revenir au client précédent.');
+    select('homeClientPrev').click();expect(named()==='Ferme A'&&select('statRevenue').textContent===monthTotal,'Les flèches doivent agir uniquement sur le bilan par client.');
+    activeMonth=localDate('2025-12-01');state.entries=[entry('old','c','2025-12-31'),entry('year','b','2026-01-01')];renderAll();
+    expect(select('homeClientPosition').textContent==='1 / 2'&&select('homeClientDayLabel').textContent!=='Aujourd’hui','La semaine d’un mois passé doit pouvoir traverser le Nouvel An.');
+    state.entries=[];renderAll();expect(!select('homeClientEmpty').hidden&&select('homeClientDetails').hidden&&select('homeClientNav').hidden,'État vide du bilan manquant.');
     document.documentElement.dataset.clientTests='passed';
   } catch (error) { document.documentElement.dataset.clientTests=error.stack||error.message; }
 }
@@ -62,6 +92,6 @@ server.listen(0,'127.0.0.1',()=>{
     clearTimeout(timeout);server.close();fs.rmSync(temp,{recursive:true,force:true,maxRetries:3});
     const result=output.match(/<html[^>]*data-client-tests="([^"]*)"/s)?.[1];
     if(code!==0||result!=='passed'){console.error(result||'Le navigateur ne termine pas le parcours client.');process.exitCode=1;}
-    else console.log('Tarifs, absences, synchronisation, confidentialité, impression et PDF client validés.');
+    else console.log('Tarifs, absences, synchronisation, confidentialité, impression, PDF et bilan glissant par client validés.');
   });
 });

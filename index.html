@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="LCMC-icon.png">
   <link rel="stylesheet" href="styles.css?v=20260920-2">
   <link rel="stylesheet" href="theme-v2.css?v=20261102-1">
-  <link rel="stylesheet" href="lcmc-ui.css?v=20261203-1">
+  <link rel="stylesheet" href="lcmc-ui.css?v=20261203-2">
 </head>
 <body>
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -64,6 +64,27 @@
             <article class="stat stat-secondary worked-days"><svg class="ui-icon" aria-hidden="true"><use href="#ui-calendar"/></svg><div><strong><span id="statDays">0</span> <span id="statDaysUnit">jours</span></strong><span id="statDaysLabel">travaillés</span></div></article>
             <article class="stat stat-secondary average-stat"><svg class="ui-icon" aria-hidden="true"><use href="#ui-clock"/></svg><div><strong id="statAverage">0 h</strong><span>Moyenne / jour</span></div></article>
           </div>
+        </section>
+        <section class="client-summary card" id="homeClientSummary" aria-labelledby="homeClientTitle">
+          <div class="client-summary-heading">
+            <h2 id="homeClientTitle">Bilan par client</h2>
+            <div class="client-summary-nav" id="homeClientNav" hidden>
+              <button type="button" class="client-summary-prev" id="homeClientPrev" aria-label="Client précédent" aria-controls="homeClientDetails" disabled><svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron"/></svg></button>
+              <span id="homeClientPosition" aria-label="Position du client"></span>
+              <button type="button" id="homeClientNext" aria-label="Client suivant" aria-controls="homeClientDetails" disabled><svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron"/></svg></button>
+            </div>
+          </div>
+          <div id="homeClientDetails" aria-live="polite" aria-atomic="true" hidden>
+            <h3 id="homeClientName"></h3>
+            <table class="client-summary-table">
+              <thead><tr><th scope="col">Période</th><th scope="col">Heures</th><th scope="col">Chiffre d’affaires</th></tr></thead>
+              <tbody>
+                <tr><th scope="row" id="homeClientDayLabel"></th><td id="homeClientDayHours"></td><td id="homeClientDayRevenue"></td></tr>
+                <tr><th scope="row">Semaine <span id="homeClientWeekLabel"></span></th><td id="homeClientWeekHours"></td><td id="homeClientWeekRevenue"></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="client-summary-empty" id="homeClientEmpty"></p>
         </section>
         <section class="card quick-card action-panel">
           <h1 class="today-heading"><svg class="ui-icon" aria-hidden="true"><use href="#ui-calendar"/></svg><span id="todayLabel"></span></h1>
@@ -216,7 +237,7 @@
   </form></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="lcmc-system-bars.js?v=20261102-1"></script>
-  <script src="app.js?v=20261203-1"></script>
+  <script src="app.js?v=20261203-2"></script>
 </body>
 </html>
 
