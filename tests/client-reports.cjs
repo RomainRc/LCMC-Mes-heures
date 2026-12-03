@@ -12,6 +12,17 @@ async function checkUi() {
   try {
     expect(state.farms.length===0&&state.entries.length===0&&!state.profile.name&&!state.profile.company&&!state.profile.town,'Une installation neuve doit être vide.');
     const idBefore=localStorage.getItem(STORE_KEY);
+    expect(state.rate===0&&select('rateInput').value==='0','Une installation neuve doit démarrer à 0 €/h.');
+    const switchTo = value => {select('contactType').value=value;select('contactType').dispatchEvent(new Event('change'));};
+    switchTo('employer');
+    expect(loadState().contactType==='employer'&&document.querySelector('[data-view="farms"]').textContent.includes('Employeurs'),'Le choix Employeurs doit persister et renommer l’onglet.');
+    expect(select('homeClientTitle').textContent==='Bilan par employeur'&&select('entryFarm').options[0].textContent==='Choisir un employeur','L’accueil ou la saisie ne suit pas le choix du vocabulaire.');
+    select('addFarmButton').click();
+    expect(select('farmDialog').querySelector('h2').textContent==='Ajouter un employeur'&&select('farmRate').placeholder.includes('0 €/h'),'Titre de fiche ou tarif initial incorrect.');
+    select('farmDialog').close();
+    switchTo('client');
+    expect(select('homeClientTitle').textContent==='Bilan par client'&&select('entryFarm').options[0].textContent==='Choisir un client','Le retour à Clients doit être immédiat.');
+
     expect(!select('profileView').textContent.includes('Romain Rincé'),'Le profil présente encore un nom prérempli.');
     select('editProfile').click();
     select('profileName').value='  Camille  Martin  ';
@@ -24,7 +35,7 @@ async function checkUi() {
     if(idBefore===null)localStorage.removeItem(STORE_KEY);else localStorage.setItem(STORE_KEY,idBefore);
     const entry = (id, farmId, date) => ({id,farmId,date,morningStart:'08:00',morningEnd:'10:00',kilometres:12,notes:'',breakMinutes:0});
     const day = '2026-12-01';
-    state = {...structuredClone(defaultState), farms:[{id:'a',name:'Ferme A',town:'',color:'#28755b'},{id:'b',name:'Confidentiel B',town:'',color:'#28755b'}],entries:[entry('ea','a',day),entry('eb','b',day)],absenceReasons:{},absenceOptions:[]};
+    state = {...structuredClone(defaultState), rate:25, farms:[{id:'a',name:'Ferme A',town:'',color:'#28755b'},{id:'b',name:'Confidentiel B',town:'',color:'#28755b'}],entries:[entry('ea','a',day),entry('eb','b',day)],absenceReasons:{},absenceOptions:[]};
     state.profile=editedProfile;
     activeMonth = localDate(day);saveState();
     document.querySelector('.nav-button[data-view="farms"]').click();
@@ -50,7 +61,10 @@ async function checkUi() {
     const pdf=atob(saved),hex=t=>Array.from(t,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
     expect(pdf.startsWith('%PDF-1.4')&&pdf.includes(hex('Ferme A'))&&pdf.includes(hex('63,50 EUR'))&&!pdf.includes(hex('Confidentiel B'))&&!pdf.includes(hex('Formation privée')),'Le relevé client est incomplet ou contient des données privées.');
     expect(pdf.includes(hex('Camille Martin'))&&pdf.includes(hex('Travaux Martin - Nort-sur-Erdre'))&&!pdf.includes(hex('Romain Rincé')),'Le relevé client doit utiliser le profil saisi.');
+    switchTo('employer');
     const generalPdf=buildHoursPdf(state.entries,localDate(day));
+    expect(generalPdf.includes(hex('Employeur / notes'))&&select('clientReportTitle').textContent==='Relevé employeur','La préférence doit être appliquée aux relevés et au PDF général.');
+    switchTo('client');
     expect(generalPdf.includes(hex('Camille Martin'))&&!generalPdf.includes(hex('Romain Rincé')),'Le PDF général doit utiliser le profil saisi.');
     const busyMonth=Array.from({length:95},(_,i)=>({...entry('many'+i,'a',day),notes:'Intervention '+i}));
     expect(!/\/Count 1\b/.test(buildHoursPdf(busyMonth,localDate(day),'a')),'Un long relevé client doit être paginé.');
@@ -109,6 +123,6 @@ server.listen(0,'127.0.0.1',()=>{
     clearTimeout(timeout);server.close();fs.rmSync(temp,{recursive:true,force:true,maxRetries:3});
     const result=output.match(/<html[^>]*data-client-tests="([^"]*)"/s)?.[1];
     if(code!==0||result!=='passed'){console.error(result||'Le navigateur ne termine pas le parcours client.');process.exitCode=1;}
-    else console.log('Tarifs, absences, synchronisation, confidentialité, impression, profil modifiable, PDF et bilan glissant par client validés.');
+    else console.log('Tarifs, absences, synchronisation, confidentialité, impression, profil modifiable, tarif initial, choix clients/employeurs, PDF et bilan glissant par client validés.');
   });
 });

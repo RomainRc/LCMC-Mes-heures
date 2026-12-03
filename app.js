@@ -3,7 +3,7 @@ const monthNames=['janvier','février','mars','avril','mai','juin','juillet','ao
 const shortMonths=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const dateFormatters=new Map();
 const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',minimumFractionDigits:0,maximumFractionDigits:2});
-const defaultState={rate:25,profile:normaliseProfile(),farms:[],entries:[],nonWorkingDays:[],absenceReasons:{},absenceOptions:[],deletedFarmIds:[],lastFarmId:'',lastEntryId:''};
+const defaultState={rate:0,contactType:'client',profile:normaliseProfile(),farms:[],entries:[],nonWorkingDays:[],absenceReasons:{},absenceOptions:[],deletedFarmIds:[],lastFarmId:'',lastEntryId:''};
 let state=loadState();let activeMonth=new Date();activeMonth.setDate(1);let selectedDate=isoDate(new Date());let installPrompt;let editingEntryId=null;let entryForceNew=false;let entryTemplateSourceId=null;
 const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s)];
 // Une réponse réseau ne doit jamais reconstruire un bouton pendant un appui.
@@ -27,10 +27,25 @@ const kmLabel=document.createElement('label');
 kmLabel.textContent='Kilomètres parcourus (aller-retour)';
 const kmInput=document.createElement('input');kmInput.id='entryKilometres';kmInput.type='text';kmInput.inputMode='decimal';kmInput.placeholder='Ex. 24,5';
 kmLabel.appendChild(kmInput);
-const kmHelp=document.createElement('small');kmHelp.textContent='Facultatif. Total pour cette journée et cette exploitation. Ne recompte pas un trajet déjà saisi pour une autre exploitation.';kmHelp.style.cssText='font-weight:400;line-height:1.4';kmLabel.appendChild(kmHelp);
+const kmHelp=document.createElement('small');kmHelp.textContent='Facultatif. Total pour cette intervention. Ne recompte pas un trajet déjà saisi ailleurs.';kmHelp.style.cssText='font-weight:400;line-height:1.4';kmLabel.appendChild(kmHelp);
 $('#entryNotes').closest('label').insertAdjacentElement('beforebegin',kmLabel);
 const kmMonthly=$('#monthlyKilometres');
 function validDayDate(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&isoDate(localDate(value))===value}
+function normaliseContactType(type){return type==='employer'?'employer':'client'}
+function contactNoun(){return state.contactType==='employer'?'employeur':'client'}
+function renderContactLabels(){
+  const type=state.contactType,employer=type==='employer',noun=contactNoun();
+  $('#contactType').value=type;
+  $$('[data-employer-text]').forEach(label=>{
+    const text=employer?label.dataset.employerText:label.dataset.clientText;
+    if(label.textContent!==text)label.textContent=text;
+  });
+  $('#homeClientPrev').setAttribute('aria-label',`${capitalize(noun)} précédent`);
+  $('#homeClientNext').setAttribute('aria-label',`${capitalize(noun)} suivant`);
+  $('#homeClientPosition').setAttribute('aria-label',`Position du ${noun}`);
+  const pdfHint=$('#pdfExportHint');
+  if(pdfHint)pdfHint.textContent=`Une seule feuille A4 en portrait avec les horaires, pauses, ${noun}s, notes et totaux heures/km.`;
+}
 function normaliseProfile(profile){
   const field=(value,limit)=>typeof value==='string'?value.trim().replace(/\s+/g,' ').slice(0,limit):'';
   return {name:field(profile?.name,80),company:field(profile?.company,100),town:field(profile?.town,60)};
@@ -113,8 +128,10 @@ function applyAbsence(clear=false){
 }
 function openFarmForm(id=''){
   const f=id?getFarm(id):null,form=$('#farmForm');form.reset();form.dataset.id=id;
-  form.querySelector('.eyebrow').textContent=f?'Fiche client':'Nouveau client';form.querySelector('h2').textContent=f?'Modifier le client':'Ajouter une exploitation';
-  form.querySelector('[type=submit]').textContent=f?'Enregistrer':'Ajouter l’exploitation';
+  const noun=contactNoun();
+  form.querySelector('.eyebrow').textContent=f?'Fiche':'Nouveau '+noun;
+  form.querySelector('h2').textContent=f?'Modifier la fiche':'Ajouter un '+noun;
+  form.querySelector('[type=submit]').textContent=f?'Enregistrer':'Ajouter';
   $('#farmName').value=f?.name||'';$('#farmTown').value=f?.town||'';
   if(f)$('#farmColor').value=f.color;
   $('#farmRate').value=f?.hourlyRate??'';$('#farmRate').placeholder=`Par défaut : ${state.rate} €/h`;
@@ -134,7 +151,7 @@ function saveFarmForm(event){
   const farm=old||{id:crypto.randomUUID()};Object.assign(farm,{name,town:$('#farmTown').value.trim(),color:$('#farmColor').value||farm.color||'#28755b'});
   if(rate===undefined)delete farm.hourlyRate;else farm.hourlyRate=rate;
   if(!old)state.farms.push(farm);
-  saveState();$('#farmDialog').close();toast(old?'Client enregistré':'Exploitation ajoutée');
+  saveState();$('#farmDialog').close();toast(old?'Fiche enregistrée':`${capitalize(contactNoun())} ajouté`);
 }
 
 // Ces dates sont séparées des saisies : elles ne comptent jamais comme du travail.
@@ -176,6 +193,8 @@ function loadState(){
     loaded.nonWorkingDays=normaliseNonWorkingDays(loaded.nonWorkingDays,loaded.entries);
     loaded.deletedFarmIds=normaliseDeletedFarmIds(loaded.deletedFarmIds);
     loaded.profile=normaliseProfile(loaded.profile);
+    loaded.contactType=normaliseContactType(loaded.contactType);
+    loaded.rate=optionalRate(loaded.rate)??defaultState.rate;
     Object.assign(loaded,absenceDetails(loaded,loaded.nonWorkingDays));
     return loaded;
   }catch{return structuredClone(defaultState)}
@@ -201,7 +220,7 @@ function decimalHours(s,e){if(!s||!e)return 0;const [sh,sm]=s.split(':').map(Num
 function hoursFor(e){return Math.max(0,decimalHours(e.morningStart,e.morningEnd)+decimalHours(e.afternoonStart,e.afternoonEnd)-(Number(e.breakMinutes)||0)/60)}
 function displayHours(n){const h=Math.floor(n),m=Math.round((n-h)*60);return m?`${h} h ${String(m).padStart(2,'0')}`:`${h} h`}
 function monthEntries(){return state.entries.filter(e=>{const d=localDate(e.date);return d.getFullYear()===activeMonth.getFullYear()&&d.getMonth()===activeMonth.getMonth()})}
-function getFarm(id){return state.farms.find(f=>f.id===id)||{name:'Exploitation supprimée',town:'',color:'#698094'}}
+function getFarm(id){return state.farms.find(f=>f.id===id)||{name:'Fiche supprimée',town:'',color:'#698094'}}
 function euro(n){return currencyFormatter.format(n)}
 function renderStats(){
   const entries=monthEntries(),hours=entries.reduce((sum,entry)=>sum+hoursFor(entry),0),days=new Set(entries.map(entry=>entry.date)).size;
@@ -312,14 +331,15 @@ function renderEntryFarmOptions(selectedId='',historicalEntry=null){
   const farms=activeFarms();
   const historical=historicalEntry&&!farms.some(farm=>farm.id===historicalEntry.farmId);
   if(historical)farms.push({id:historicalEntry.farmId,...getFarm(historicalEntry.farmId)});
-  $('#entryFarm').innerHTML='<option value="">Choisir un client</option>'+farms.map(farm=>`<option value="${escapeHtml(farm.id)}">${escapeHtml(farm.name)}${historical&&farm.id===historicalEntry.farmId?' (client supprimé)':''}</option>`).join('');
+  const noun=contactNoun();
+  $('#entryFarm').innerHTML=`<option value="">Choisir un ${noun}</option>`+farms.map(farm=>`<option value="${escapeHtml(farm.id)}">${escapeHtml(farm.name)}${historical&&farm.id===historicalEntry.farmId?' (fiche supprimée)':''}</option>`).join('');
   $('#entryFarm').value=farms.some(farm=>farm.id===selectedId)?selectedId:'';
   $('#deletedFarmNotice').hidden=!(historical&&selectedId===historicalEntry.farmId);
 }
 function renderFarms(){
   const farms=activeFarms(),totals=Object.fromEntries(state.farms.map(farm=>[farm.id,0]));
   state.entries.forEach(entry=>totals[entry.farmId]=(totals[entry.farmId]||0)+hoursFor(entry));
-  $('#farmList').innerHTML=farms.map(farm=>`<article class="farm-item"><span class="farm-color" style="background:${farm.color}"></span><div class="farm-info"><strong>${escapeHtml(farm.name)}</strong><span>${escapeHtml(farm.town||'Commune non renseignée')}</span><span>${euro(farmRate(farm.id))} / h</span></div><div class="farm-actions"><div class="farm-totals">${displayHours(totals[farm.id]||0)}</div><button type="button" class="delete-farm-button" data-delete-farm="${escapeHtml(farm.id)}" aria-label="Supprimer le client ${escapeHtml(farm.name)}">Supprimer</button></div><div class="client-tools"><button type="button" data-client-entry="${escapeHtml(farm.id)}">Saisir</button><button type="button" data-client-edit="${escapeHtml(farm.id)}">Modifier le tarif</button><button type="button" data-client-report="${escapeHtml(farm.id)}">Relevé / PDF</button></div></article>`).join('')||'<div class="empty">Aucun client dans ta liste. Appuie sur « + Ajouter » pour en créer un.</div>';
+  $('#farmList').innerHTML=farms.map(farm=>`<article class="farm-item"><span class="farm-color" style="background:${farm.color}"></span><div class="farm-info"><strong>${escapeHtml(farm.name)}</strong><span>${escapeHtml(farm.town||'Commune non renseignée')}</span><span>${euro(farmRate(farm.id))} / h</span></div><div class="farm-actions"><div class="farm-totals">${displayHours(totals[farm.id]||0)}</div><button type="button" class="delete-farm-button" data-delete-farm="${escapeHtml(farm.id)}" aria-label="Supprimer ${escapeHtml(farm.name)}">Supprimer</button></div><div class="client-tools"><button type="button" data-client-entry="${escapeHtml(farm.id)}">Saisir</button><button type="button" data-client-edit="${escapeHtml(farm.id)}">Modifier le tarif</button><button type="button" data-client-report="${escapeHtml(farm.id)}">Relevé / PDF</button></div></article>`).join('')||`<div class="empty">Aucun ${contactNoun()} dans ta liste. Appuie sur « + Ajouter » pour en créer un.</div>`;
   $$('[data-client-edit]').forEach(b=>b.onclick=()=>openFarmForm(b.dataset.clientEdit));
   $$('[data-client-entry]').forEach(b=>b.onclick=()=>openEntry(isoDate(new Date()),null,null,b.dataset.clientEntry));
   $$('[data-client-report]').forEach(b=>b.onclick=()=>openClientReport(b.dataset.clientReport));
@@ -333,7 +353,7 @@ function requestFarmDeletion(id){
   pendingFarmDeletionId=id;
   const entries=state.entries.filter(entry=>entry.farmId===id),days=new Set(entries.map(entry=>entry.date)).size;
   const hours=entries.reduce((sum,entry)=>sum+hoursFor(entry),0);
-  $('#deleteFarmSummary').innerHTML=`<div class="deletion-entry"><strong>${escapeHtml(farm.name)}</strong>${farm.town?`<span>${escapeHtml(farm.town)}</span>`:''}<span>${entries.length?`${days} ${days>1?'journées conservées':'journée conservée'} · ${displayHours(hours)} · ${displayKm(totalKm(entries))}`:'Aucune heure liée à ce client.'}</span></div>`;
+  $('#deleteFarmSummary').innerHTML=`<div class="deletion-entry"><strong>${escapeHtml(farm.name)}</strong>${farm.town?`<span>${escapeHtml(farm.town)}</span>`:''}<span>${entries.length?`${days} ${days>1?'journées conservées':'journée conservée'} · ${displayHours(hours)} · ${displayKm(totalKm(entries))}`:'Aucune heure liée à cette fiche.'}</span></div>`;
   $('#deleteFarmDialog').showModal();
 }
 function cancelFarmDeletion(){pendingFarmDeletionId=null;$('#deleteFarmDialog').close()}
@@ -350,7 +370,7 @@ $('#deleteFarmConfirm').onclick=()=>{
   state.deletedFarmIds.push(id);
   saveState();
   $('#addFarmButton').focus({preventScroll:true});
-  toast('Client supprimé — historique conservé');
+  toast('Fiche supprimée — historique conservé');
 };
 function renderCalendar(){
   const y=activeMonth.getFullYear(),m=activeMonth.getMonth(),start=new Date(y,m,1),gridStart=new Date(y,m,1-((start.getDay()+6)%7));
@@ -392,7 +412,7 @@ function renderSelectedDay(){
   const add=$('#addSelectedDayHours');if(add)add.onclick=()=>openEntry(selectedDate);
   bindEditButtons();$$('[data-delete]').forEach(button=>button.onclick=()=>requestEntryDeletion([button.dataset.delete]));
 }
-function renderAll(){renderStats();renderHomeClients();renderProfile();renderRecent();renderFarms();renderCalendar();renderHomeDayOff();renderRepeatShortcut();$('#rateInput').value=state.rate;$('#todayLabel').textContent=capitalize(new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}));renderPdfMonthPicker();document.dispatchEvent(new Event('lcmc:state-rendered'))}
+function renderAll(){renderContactLabels();renderStats();renderHomeClients();renderProfile();renderRecent();renderFarms();renderCalendar();renderHomeDayOff();renderRepeatShortcut();$('#rateInput').value=state.rate;$('#todayLabel').textContent=capitalize(new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}));renderPdfMonthPicker();document.dispatchEvent(new Event('lcmc:state-rendered'))}
 function navigate(view){$$('.view').forEach(v=>v.classList.toggle('active',v.id===`${view}View`));$$('.nav-button').forEach(button=>{const active=button.dataset.view===view;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')});scrollTo({top:0,behavior:'auto'});if(view==='calendar')renderCalendar();else if(view==='home')renderHomeClients()}
 function lastReusableEntry(){
   const active=new Set(activeFarms().map(farm=>farm.id));
@@ -418,7 +438,7 @@ function repeatLastEntry(){
 function openEntry(date=isoDate(new Date()),entryId=null,template=null,clientId=null){
   if(document.querySelector('dialog[open]'))return;
   const entry=state.entries.find(item=>item.id===entryId),farms=activeFarms();
-  if(!entry&&!farms.length){navigate('farms');openFarmForm();toast('Ajoute d’abord un client');return;}
+  if(!entry&&!farms.length){navigate('farms');openFarmForm();toast(`Ajoute d’abord un ${contactNoun()}`);return;}
   $('#entryForm').reset();editingEntryId=null;entryForceNew=false;entryTemplateSourceId=null;
   $('#entryDate').value=entry?.date||date;$('#breakMinutes').value=0;
   if(template){entryForceNew=true;entryTemplateSourceId=template.id;renderEntryFarmOptions(template.farmId);fillEntryFields(template);renderEntryContext()}
@@ -619,7 +639,7 @@ function renderEntryContext(){
   $('#entrySubmit').textContent=entry?'Mettre à jour la journée':'Enregistrer la journée';
   const others=state.entries.filter(item=>item.id!==editingEntryId&&item.date===$('#entryDate').value&&item.farmId===$('#entryFarm').value);
   $('#entryOtherNotice').hidden=!others.length;
-  $('#entryOtherNotice').textContent=others.length>1?'D’autres saisies existent pour ce client à cette date. Elles seront conservées séparément.':'Une autre saisie existe pour ce client à cette date. Elle sera conservée séparément.';
+  $('#entryOtherNotice').textContent=others.length>1?'D’autres saisies existent pour cette fiche à cette date. Elles seront conservées séparément.':'Une autre saisie existe pour cette fiche à cette date. Elle sera conservée séparément.';
 }
 function fillEntryFields(entry){$('#morningStart').value=entry.morningStart||'';$('#morningEnd').value=entry.morningEnd||'';$('#afternoonStart').value=entry.afternoonStart||'';$('#afternoonEnd').value=entry.afternoonEnd||'';$('#breakMinutes').value=entry.breakMinutes||0;$('#entryNotes').value=entry.notes||'';$('#entryKilometres').value=entry.kilometres==null?'':kilometresFor(entry)}
 function loadEntry(entry){editingEntryId=entry.id;fillEntryFields(entry);renderEntryContext()}
@@ -659,14 +679,15 @@ $('#homePdfButton').onclick=()=>{navigate('profile');renderPdfMonthPicker();$('#
 ['morningStart','morningEnd','afternoonStart','afternoonEnd','breakMinutes'].forEach(id=>$(`#${id}`).addEventListener('input',updateEntryTotal));
 $('#entryDate').addEventListener('change',loadMatchingEntry);$('#entryFarm').addEventListener('change',loadMatchingEntry);
 $('#entryNewButton').addEventListener('click',startAnotherEntry);
-$('#entryForm').addEventListener('submit',e=>{e.preventDefault();if(entryDialogMotion.closing)return;const previous=state.entries.find(item=>item.id===editingEntryId),selectedFarmId=$('#entryFarm').value;if(!selectedFarmId||(!activeFarms().some(farm=>farm.id===selectedFarmId)&&previous?.farmId!==selectedFarmId)){toast('Choisis un client actif pour cette saisie');return}const rawKm=$('#entryKilometres').value.trim().replace(',','.');const km=rawKm===''?0:Number(rawKm);if(!Number.isFinite(km)||km<0||!/^\d*(?:\.\d*)?$/.test(rawKm)){toast('Renseigne un nombre de kilomètres positif, par exemple 24,5');return}const entry={hourlyRate:previous?.farmId===selectedFarmId?appliedRate(previous):farmRate(selectedFarmId),kilometres:Math.round(km*10)/10,id:editingEntryId||crypto.randomUUID(),date:$('#entryDate').value,farmId:$('#entryFarm').value,morningStart:$('#morningStart').value,morningEnd:$('#morningEnd').value,afternoonStart:$('#afternoonStart').value,afternoonEnd:$('#afternoonEnd').value,breakMinutes:Number($('#breakMinutes').value)||0,notes:$('#entryNotes').value.trim()};if(Boolean(entry.morningStart)!==Boolean(entry.morningEnd)){toast('Complète le début et la fin du matin');return}if(Boolean(entry.afternoonStart)!==Boolean(entry.afternoonEnd)){toast('Complète le début et la fin de l’après-midi');return}if(hoursFor(entry)<=0){toast('Renseigne au moins une plage horaire');return}const index=state.entries.findIndex(item=>item.id===editingEntryId);if(index>=0)state.entries[index]=entry;else state.entries.push(entry);const updated=index>=0;state.lastFarmId=entry.farmId;state.lastEntryId=entry.id;editingEntryId=null;entryTemplateSourceId=null;selectedDate=entry.date;activeMonth=localDate(entry.date);activeMonth.setDate(1);saveState();closeEntryDialog();toast(updated?'Journée mise à jour':'Horaires enregistrés')});
+$('#entryForm').addEventListener('submit',e=>{e.preventDefault();if(entryDialogMotion.closing)return;const previous=state.entries.find(item=>item.id===editingEntryId),selectedFarmId=$('#entryFarm').value;if(!selectedFarmId||(!activeFarms().some(farm=>farm.id===selectedFarmId)&&previous?.farmId!==selectedFarmId)){toast(`Choisis un ${contactNoun()} actif pour cette saisie`);return}const rawKm=$('#entryKilometres').value.trim().replace(',','.');const km=rawKm===''?0:Number(rawKm);if(!Number.isFinite(km)||km<0||!/^\d*(?:\.\d*)?$/.test(rawKm)){toast('Renseigne un nombre de kilomètres positif, par exemple 24,5');return}const entry={hourlyRate:previous?.farmId===selectedFarmId?appliedRate(previous):farmRate(selectedFarmId),kilometres:Math.round(km*10)/10,id:editingEntryId||crypto.randomUUID(),date:$('#entryDate').value,farmId:$('#entryFarm').value,morningStart:$('#morningStart').value,morningEnd:$('#morningEnd').value,afternoonStart:$('#afternoonStart').value,afternoonEnd:$('#afternoonEnd').value,breakMinutes:Number($('#breakMinutes').value)||0,notes:$('#entryNotes').value.trim()};if(Boolean(entry.morningStart)!==Boolean(entry.morningEnd)){toast('Complète le début et la fin du matin');return}if(Boolean(entry.afternoonStart)!==Boolean(entry.afternoonEnd)){toast('Complète le début et la fin de l’après-midi');return}if(hoursFor(entry)<=0){toast('Renseigne au moins une plage horaire');return}const index=state.entries.findIndex(item=>item.id===editingEntryId);if(index>=0)state.entries[index]=entry;else state.entries.push(entry);const updated=index>=0;state.lastFarmId=entry.farmId;state.lastEntryId=entry.id;editingEntryId=null;entryTemplateSourceId=null;selectedDate=entry.date;activeMonth=localDate(entry.date);activeMonth.setDate(1);saveState();closeEntryDialog();toast(updated?'Journée mise à jour':'Horaires enregistrés')});
 $('#farmForm').addEventListener('submit',saveFarmForm);
+$('#contactType').onchange=event=>{state.contactType=normaliseContactType(event.target.value);saveState()};
 $('#rateInput').onchange=()=>{
   const rate=optionalRate($('#rateInput').value);if(rate===undefined){$('#rateInput').value=state.rate;return}
   for(const entry of state.entries)if(optionalRate(entry.hourlyRate)===undefined)entry.hourlyRate=appliedRate(entry);
   state.rate=rate;saveState();toast('Tarif par défaut mis à jour');
 };
-$('#exportButton').onclick=()=>{const rows=[['Date','Exploitation','Matin début','Matin fin','Après-midi début','Après-midi fin','Pause (min)','Total heures','Montant (€)','Kilomètres','Notes'],...state.entries.sort((a,b)=>a.date.localeCompare(b.date)).map(e=>[e.date,getFarm(e.farmId).name,e.morningStart,e.morningEnd,e.afternoonStart,e.afternoonEnd,e.breakMinutes,hoursFor(e).toFixed(2),(amountCents(e)/100).toFixed(2),kilometresFor(e),e.notes])];download('\ufeff'+rows.map(r=>r.map(v=>`"${String(v??'').replaceAll('"','""')}"`).join(';')).join('\n'),`heures-lcmc-${activeMonth.getFullYear()}-${String(activeMonth.getMonth()+1).padStart(2,'0')}.csv`,'text/csv')};
+$('#exportButton').onclick=()=>{const rows=[['Date',capitalize(contactNoun()),'Matin début','Matin fin','Après-midi début','Après-midi fin','Pause (min)','Total heures','Montant (€)','Kilomètres','Notes'],...state.entries.sort((a,b)=>a.date.localeCompare(b.date)).map(e=>[e.date,getFarm(e.farmId).name,e.morningStart,e.morningEnd,e.afternoonStart,e.afternoonEnd,e.breakMinutes,hoursFor(e).toFixed(2),(amountCents(e)/100).toFixed(2),kilometresFor(e),e.notes])];download('\ufeff'+rows.map(r=>r.map(v=>`"${String(v??'').replaceAll('"','""')}"`).join(';')).join('\n'),`heures-lcmc-${activeMonth.getFullYear()}-${String(activeMonth.getMonth()+1).padStart(2,'0')}.csv`,'text/csv')};
 $('#backupButton').textContent='Enregistrer une sauvegarde';
 $('#backupButton').onclick=async()=>{
   const button=$('#backupButton');
@@ -676,7 +697,7 @@ $('#backupButton').onclick=async()=>{
   try{await download(JSON.stringify(state,null,2),`sauvegarde-lcmc-${isoDate(new Date())}.json`,'application/json')}
   finally{button.disabled=false;button.textContent='Enregistrer une sauvegarde'}
 };
-$('#restoreInput').onchange=async e=>{try{if(!e.target.files?.length)return;const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data.entries)||!Array.isArray(data.farms))throw 0;const restored={...structuredClone(defaultState),...data,profile:normaliseProfile(Object.hasOwn(data,'profile')?data.profile:state.profile)};restored.nonWorkingDays=normaliseNonWorkingDays(data.nonWorkingDays,data.entries,true);restored.deletedFarmIds=normaliseDeletedFarmIds(data.deletedFarmIds,true);Object.assign(restored,absenceDetails(restored,restored.nonWorkingDays));state=restored;saveState();toast('Sauvegarde restaurée')}catch{toast('Fichier de sauvegarde invalide')}finally{e.target.value=''}};
+$('#restoreInput').onchange=async e=>{try{if(!e.target.files?.length)return;const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data.entries)||!Array.isArray(data.farms))throw 0;const restored={...structuredClone(defaultState),...data,rate:optionalRate(data.rate)??defaultState.rate,profile:normaliseProfile(Object.hasOwn(data,'profile')?data.profile:state.profile),contactType:normaliseContactType(data.contactType??state.contactType)};restored.nonWorkingDays=normaliseNonWorkingDays(data.nonWorkingDays,data.entries,true);restored.deletedFarmIds=normaliseDeletedFarmIds(data.deletedFarmIds,true);Object.assign(restored,absenceDetails(restored,restored.nonWorkingDays));state=restored;saveState();toast('Sauvegarde restaurée')}catch{toast('Fichier de sauvegarde invalide')}finally{e.target.value=''}};
 function showFileResult(message,failed=false){
   let status=document.getElementById('fileSaveResult');
   if(!status){
@@ -852,12 +873,12 @@ function buildHoursPdf(entries, monthDate=activeMonth, clientId=null) {
       const name=getFarm(clientId).name;const lines=wrap(name,305,10);
       text(lines[0],right,layout.height-44,10,true,navy,'right');
       if(lines.length>1)text(lines[1],right,layout.height-57,9,false,muted,'right');
-    }else text('Toutes exploitations - horaires détaillés',right,layout.height-51,9,false,muted,'right');
+    }else text(`${capitalize(contactNoun())}s - horaires détaillés`,right,layout.height-51,9,false,muted,'right');
     rule(left,layout.height-65,right,layout.height-65);
     layout.legend.forEach((value,index)=>text(value,left,layout.height-83-index*12,8.5,false,muted));
     box(left,bodyTop,tableWidth,headerHeight,'#EAF0E4');
     text('Jour',center(0),top-21,10,true,navy,'center');
-    text(clientId?'Tarif / montant / notes':'Client / notes',center(1),top-21,10,true,navy,'center');
+    text(clientId?'Tarif / montant / notes':`${capitalize(contactNoun())} / notes`,center(1),top-21,10,true,navy,'center');
     text('Matin',(bounds[2]+bounds[4])/2,top-11,10,true,navy,'center');
     text('Après-midi',(bounds[4]+bounds[6])/2,top-11,10,true,navy,'center');
     for(const [column,label] of [[2,'Début'],[3,'Fin'],[4,'Début'],[5,'Fin']])text(label,center(column),top-27,9,true,navy,'center');
@@ -952,7 +973,7 @@ async function exportHoursPdf(monthKey=isoDate(activeMonth).slice(0,7),clientId=
   const buttons=$$('[data-export-pdf]');buttons.forEach(b=>b.disabled=true);if(clientId)$('#clientSavePdf').disabled=true;
   try{
     const pdf=buildHoursPdf(entries,monthDate,clientId);
-    const slug=clientId?getFarm(clientId).name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').slice(0,60)||'client':'';
+    const slug=clientId?getFarm(clientId).name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').slice(0,60)||contactNoun():'';
     const name=`heures-lcmc-${slug?slug+'-':''}${monthKey}-${Date.now()}.pdf`;
     const notify=clientId?reportNotice:showFileResult;
     if(window.Capacitor?.isNativePlatform?.()){
@@ -992,7 +1013,7 @@ function clientReportData(){
 }
 function refreshClientReport(){
   const {entries}=clientReportData();
-  $('#clientReportSummary').textContent=entries.length?`${displayHours(entries.reduce((h,e)=>h+hoursFor(e),0))} · ${displayKm(totalKm(entries))} · ${euro(totalRevenue(entries))}`:'Aucune heure enregistrée pour ce client ce mois-ci.';
+  $('#clientReportSummary').textContent=entries.length?`${displayHours(entries.reduce((h,e)=>h+hoursFor(e),0))} · ${displayKm(totalKm(entries))} · ${euro(totalRevenue(entries))}`:'Aucune heure enregistrée pour cette fiche ce mois-ci.';
   $('#clientSavePdf').disabled=$('#clientPrint').disabled=!entries.length||pdfExportInProgress;
   $('#clientReportResult').hidden=true;
 }
@@ -1024,12 +1045,12 @@ pdfExportPanel.innerHTML=`<h2 id="pdfExportTitle">Exporter mes heures en PDF</h2
   <label for="pdfMonthSelect">Mois à exporter</label>
   <select id="pdfMonthSelect" aria-describedby="pdfMonthSummary pdfExportHint"></select>
   <p id="pdfMonthSummary" role="status" aria-live="polite"></p>
-  <button id="profileClientReport" type="button" class="outline-button full">Relevé d’un client</button>
+  <button id="profileClientReport" type="button" class="outline-button full" data-client-text="Relevé d’un client" data-employer-text="Relevé d’un employeur">Relevé d’un ${contactNoun()}</button>
   <button id="pdfExportButton" type="button" class="primary-button full" data-export-pdf>Télécharger le PDF</button>
-  <p id="pdfExportHint">Une seule feuille A4 en portrait : horaires matin/après-midi, pauses, clients, notes et totaux heures/km.</p>`;
+  <p id="pdfExportHint">Une seule feuille A4 en portrait : horaires matin/après-midi, pauses, ${contactNoun()}s, notes et totaux heures/km.</p>`;
 $('#backupButton').insertAdjacentElement('beforebegin',pdfExportPanel);
 $('#pdfMonthSelect').addEventListener('change',renderPdfMonthPicker);
-$('#profileClientReport').onclick=()=>{const f=activeFarms()[0]||state.farms.find(f=>state.entries.some(e=>e.farmId===f.id));if(f)openClientReport(f.id);else toast('Ajoute un client pour créer son relevé')};
+$('#profileClientReport').onclick=()=>{const f=activeFarms()[0]||state.farms.find(f=>state.entries.some(e=>e.farmId===f.id));if(f)openClientReport(f.id);else toast(`Ajoute un ${contactNoun()} pour créer son relevé`)};
 $('#pdfExportButton').onclick=()=>exportHoursPdf($('#pdfMonthSelect').value);
 const calendarPdf=document.createElement('button');calendarPdf.className='outline-button compact';
 calendarPdf.textContent='PDF';calendarPdf.dataset.exportPdf='';calendarPdf.onclick=()=>exportHoursPdf(isoDate(activeMonth).slice(0,7));
@@ -1037,7 +1058,7 @@ $('#exportButton').insertAdjacentElement('beforebegin',calendarPdf);
 renderPdfMonthPicker();
 let versionLabel=$('#appVersion');
 if(!versionLabel){versionLabel=document.createElement('p');versionLabel.className='privacy-note';$('#profileView').appendChild(versionLabel);}
-versionLabel.textContent='Version 03.12.2026 · Profil personnalisable';
+versionLabel.textContent='Version 03.12.2026 · Clients ou employeurs';
 
 // Fusion a trois versions : base synchronisee, appareil, serveur.
 const LcmcSyncCore = (() => {
@@ -1054,7 +1075,7 @@ const LcmcSyncCore = (() => {
     }
     if(entries.some(e=>!/^\d{4}-\d{2}-\d{2}$/.test(e.date))) throw Error('Une date de sauvegarde est invalide.');
     const days=normaliseNonWorkingDays(s.nonWorkingDays,entries,true);
-    return {detailsVersion:1,profile:normaliseProfile(s.profile),...absenceDetails(s,days),rate:Math.max(0,Number(s.rate)||0),farms:farms.sort((a,b)=>a.id.localeCompare(b.id)),entries:entries.sort((a,b)=>a.id.localeCompare(b.id)),nonWorkingDays:days,deletedFarmIds:normaliseDeletedFarmIds(s.deletedFarmIds,true)};
+    return {detailsVersion:1,profile:normaliseProfile(s.profile),contactType:normaliseContactType(s.contactType),...absenceDetails(s,days),rate:optionalRate(s.rate)??0,farms:farms.sort((a,b)=>a.id.localeCompare(b.id)),entries:entries.sort((a,b)=>a.id.localeCompare(b.id)),nonWorkingDays:days,deletedFarmIds:normaliseDeletedFarmIds(s.deletedFarmIds,true)};
   }
   function alignInitial(local,remote) {
     const l=copy(local),norm=s=>s.trim().toLocaleLowerCase('fr');
@@ -1094,6 +1115,7 @@ const LcmcSyncCore = (() => {
     }
     const data={
       rate:value(base.rate,local.rate,remote.rate,'Tarif horaire'),
+      contactType:value(...[base,local,remote].map(s=>normaliseContactType(s.contactType)),'Vocabulaire de l’appli'),
       profile:value(normaliseProfile(base.profile),normaliseProfile(local.profile),normaliseProfile(remote.profile),'Profil')
     };
     for(const key of ['farms','entries']) {
@@ -1101,7 +1123,7 @@ const LcmcSyncCore = (() => {
       data[key]=[];
       for(const id of new Set(maps.flatMap(m=>[...m.keys()]))) {
         const row=maps[1].get(id)||maps[2].get(id)||maps[0].get(id);
-        const label=key==='entries'?'Journée '+row.date:'Exploitation '+row.name;
+        const label=key==='entries'?'Journée '+row.date:'Fiche '+row.name;
         const v=value(...maps.map(m=>m.get(id)),label);
         if(v!==undefined)data[key].push(v);
       }
@@ -1119,7 +1141,7 @@ const LcmcSyncCore = (() => {
     // Fusion par identifiant : une suppression ne masque jamais les autres clients.
     const deleted=[base,local,remote].map(s=>new Set(s.deletedFarmIds||[]));
     data.deletedFarmIds=[...new Set(deleted.flatMap(set=>[...set]))].filter(id=>
-      value(...deleted.map(set=>set.has(id)),'Client supprimé '+id));
+      value(...deleted.map(set=>set.has(id)),'Fiche supprimée '+id));
     return {data:clean(data),conflicts};
   }
   return {copy,equal,clean,merge,alignInitial};
@@ -1154,13 +1176,14 @@ if(typeof module!=='undefined'&&module.exports)module.exports=LcmcSyncCore;
     const synced=!!session&&!!meta.last&&!syncError&&online&&syncMessage.startsWith('À jour');
     let label=session?'Synchronisation en attente':'Sur cet appareil';
     if(!online)label='Hors ligne · saisie conservée';
-    else if(conflict)label='Choix à faire dans Profil';
     else if(syncError)label=session?'Synchronisation interrompue':'Connexion à vérifier';
     if(online&&session&&!syncError&&/Échange|Connexion|Synchronisation/.test(syncMessage))label='Synchronisation…';
     if(synced){
       const date=new Date(meta.last),age=Math.max(0,Date.now()-meta.last);
       label=age<60000?'Synchronisé à l’instant':isoDate(date)===isoDate(new Date())?'Synchronisé à '+date.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'Synchronisé le '+date.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});
     }
+    // Les conflits restent consultables depuis l’icône du nuage et le profil.
+    chip.hidden=!!conflict;
     chip.classList.toggle('is-synced',synced);chip.classList.toggle('has-error',online&&syncError);
     chip.querySelector('i').textContent=synced?'✓':'•';el('headerSyncLabel').textContent=label;
     chip.title=syncMessage+(meta.last?' Dernier échange réussi : '+new Date(meta.last).toLocaleString('fr-FR'):'');
@@ -1244,6 +1267,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports=LcmcSyncCore;
       }
       legacy=true;
     }
+    if(!Object.hasOwn(raw,'contactType')){
+      raw.contactType=meta.base?.contactType??state.contactType;
+      legacy=legacy||raw.contactType==='employer';
+    }
     if(!Object.hasOwn(raw,'profile')){
       raw.profile=meta.base?.profile||state.profile;
       legacy=legacy||Object.values(normaliseProfile(raw.profile)).some(Boolean);
@@ -1284,7 +1311,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=LcmcSyncCore;
         const current=C.clean(state),before=C.copy(current);
         const received=doc?remoteData(doc):null;
         let local=current,base=meta.base,remote=received?.data||null;
-        if(!base){base={rate:25,farms:[],entries:[]};if(remote)local=C.alignInitial(local,remote)}
+        if(!base){base={rate:0,farms:[],entries:[]};if(remote)local=C.alignInitial(local,remote)}
         // Une disparition inattendue du cloud doit être examinée, pas propagée en suppression.
         if(!doc&&meta.base)throw Error('Les données en ligne sont introuvables. Tes données locales sont conservées. Vérifie la base Firebase.');
         const result=remote?C.merge(base,local,remote,resolution?.version===doc.updateTime?resolution.choice:null):{data:local,conflicts:[]};
@@ -1306,7 +1333,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=LcmcSyncCore;
         }
         persistMeta({...meta,base:C.copy(data),last:Date.now()});
         resolution=null;el('lcmcSyncConflict').hidden=true;
-        if(changed)renderAll();status('À jour — clients, heures et kilomètres synchronisés.');ui();return;
+        if(changed)renderAll();status('À jour — fiches, heures et kilomètres synchronisés.');ui();return;
       }
       status('L’autre appareil enregistre des changements. Nouvel essai dans un instant.');schedule(3000);
     }catch(err){status(explain(err),true)}finally{busy=false;ui()}

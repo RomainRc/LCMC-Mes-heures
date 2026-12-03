@@ -371,3 +371,6 @@ dialog input, dialog select, dialog textarea { font-weight: 600; }
 .profile-card #editProfile { margin-left: auto; min-height: 42px; white-space: normal; }
 .profile-card .avatar span { margin-top: 0; }
 #profileDialog { max-height: 88dvh; overflow-y: auto; }
+
+.nav-button[data-view="farms"] > span { max-width: 100%; }
+@media (max-width: 350px) { .nav-button[data-view="farms"] > span { font-size: 10px; } }
