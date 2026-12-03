@@ -236,11 +236,14 @@ const homeClientSummary={clients:[],index:0,context:'',date:''};
 function renderHomeClients(){
   const today=isoDate(new Date());
   const currentMonth=today.startsWith(isoDate(activeMonth).slice(0,7));
-  // En consultant un mois passé, ouvrir la semaine de sa dernière journée travaillée.
-  const date=currentMonth?today:monthEntries().reduce((latest,entry)=>entry.date>latest?entry.date:latest,'');
+  // Les anciennes versions créaient cette fiche automatiquement. Une fois renommée, elle est utilisable.
+  const farms=activeFarms().filter(farm=>!(farm.id==='lcdc'&&farm.name==='Client principal'));
+  const farmIds=new Set(farms.map(farm=>farm.id));
+  // Pour un mois passé, ouvrir la dernière semaine travaillée chez un client du bilan.
+  const date=currentMonth?today:monthEntries().reduce((latest,entry)=>farmIds.has(entry.farmId)&&entry.date>latest?entry.date:latest,'');
   const week=absenceDates(date,'week');
   const [monday]=week,sunday=week.at(-1);
-  const entries=week.length?state.entries.filter(entry=>entry.date>=monday&&entry.date<=sunday):[];
+  const entries=week.length?state.entries.filter(entry=>farmIds.has(entry.farmId)&&entry.date>=monday&&entry.date<=sunday):[];
   entries.sort((a,b)=>Number(b.date===date)-Number(a.date===date)||b.date.localeCompare(a.date)
     ||Number(b.id===state.lastEntryId)-Number(a.id===state.lastEntryId)
     ||(b.afternoonEnd||b.morningEnd||'').localeCompare(a.afternoonEnd||a.morningEnd||''));
@@ -251,7 +254,7 @@ function renderHomeClients(){
   }
   // Les fiches sans saisie restent consultables après celles travaillées dans la semaine.
   if(date){
-    for(const farm of state.farms){
+    for(const farm of farms){
       if(!clients.has(farm.id))clients.set(farm.id,[]);
     }
   }
@@ -262,7 +265,7 @@ function renderHomeClients(){
   summary.index=context===summary.context?Math.max(0,summary.clients.findIndex(([id])=>id===selected)):0;
   summary.context=context;
   summary.date=date;
-  $('#homeClientEmpty').textContent=currentMonth?'Aucune heure enregistrée cette semaine.':'Aucune heure enregistrée pour ce mois.';
+  $('#homeClientEmpty').textContent=farms.length?'Aucune heure enregistrée pour ce mois.':`Aucun ${contactNoun()} enregistré.`;
   $('#homeClientDetails').hidden=!clients.size;
   $('#homeClientEmpty').hidden=!!clients.size;
   $('#homeClientNav').hidden=!clients.size;

@@ -108,6 +108,22 @@ async function checkUi() {
     activeMonth=localDate(today);state.farms=state.farms.slice(0,1);renderAll();
     expect(named()==='Ferme A'&&!select('homeClientDetails').hidden&&previous.disabled&&next.disabled,'Avec un seul client sans heures, la fiche reste visible et les flèches sont désactivées.');
     state.farms=[];renderAll();expect(!select('homeClientEmpty').hidden&&select('homeClientDetails').hidden,'Accueil vide après retrait du dernier client.');
+    // Données d'une ancienne installation : fiche fournie, fiche archivée et saisie sans fiche.
+    state.farms=[{id:'lcdc',name:'Client principal'},{id:'archived',name:'Ancienne ferme'}];
+    state.deletedFarmIds=['archived'];
+    state.entries=['lcdc','archived','missing'].map(id=>entry(id,id,today));
+    const savedEntries=JSON.stringify(state.entries);
+    renderAll();
+    expect(select('homeClientDetails').hidden&&select('homeClientPosition').hidden&&select('homeClientEmpty').textContent==='Aucun client enregistré.','Une ancienne fiche ou saisie ne doit pas créer de carte.');
+    expect(select('statHours').textContent==='6 h','Les heures historiques doivent rester dans le bilan mensuel.');
+    state.farms.push({id:'custom',name:'Client principal'},{id:'other',name:'Ferme des Prés'});
+    renderAll();
+    expect(named()==='Client principal'&&select('homeClientPosition').textContent==='1 / 2'&&select('homeClientWeekHours').textContent==='0 h','Une fiche homonyme enregistrée par l’utilisateur reste consultable.');
+    next.click();expect(named()==='Ferme des Prés','La deuxième fiche enregistrée doit être accessible sans heures.');
+    next.click();expect(named()==='Client principal'&&select('homeClientPosition').textContent==='1 / 2','Les flèches doivent boucler uniquement sur les fiches enregistrées.');
+    state.farms[0].name='Ferme des Landes';renderAll();
+    expect(named()==='Ferme des Landes'&&select('homeClientWeekHours').textContent==='2 h'&&select('homeClientPosition').textContent==='1 / 3','Une ancienne fiche personnalisée doit retrouver ses heures.');
+    expect(JSON.stringify(state.entries)===savedEntries&&select('statHours').textContent==='6 h','Le filtrage du bilan ne doit pas modifier les anciennes saisies.');
     document.documentElement.dataset.clientTests='passed';
   } catch (error) { document.documentElement.dataset.clientTests=error.stack||error.message; }
 }
