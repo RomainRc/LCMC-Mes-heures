@@ -10,9 +10,22 @@ async function checkUi() {
   const expect = (condition, message) => { if (!condition) throw Error(message); };
   const select = id => document.getElementById(id);
   try {
+    expect(state.farms.length===0&&state.entries.length===0&&!state.profile.name&&!state.profile.company&&!state.profile.town,'Une installation neuve doit être vide.');
+    const idBefore=localStorage.getItem(STORE_KEY);
+    expect(!select('profileView').textContent.includes('Romain Rincé'),'Le profil présente encore un nom prérempli.');
+    select('editProfile').click();
+    select('profileName').value='  Camille  Martin  ';
+    select('profileCompany').value='Travaux Martin';
+    select('profileTown').value='Nort-sur-Erdre';
+    select('profileForm').requestSubmit();
+    const editedProfile=loadState().profile;
+    expect(select('profileDisplayName').textContent==='Camille Martin'&&select('profileInitials').textContent==='CM','Le profil affiché ne suit pas le formulaire.');
+    expect(editedProfile.company==='Travaux Martin'&&editedProfile.town==='Nort-sur-Erdre','Le profil doit être conservé hors connexion.');
+    if(idBefore===null)localStorage.removeItem(STORE_KEY);else localStorage.setItem(STORE_KEY,idBefore);
     const entry = (id, farmId, date) => ({id,farmId,date,morningStart:'08:00',morningEnd:'10:00',kilometres:12,notes:'',breakMinutes:0});
     const day = '2026-12-01';
     state = {...structuredClone(defaultState), farms:[{id:'a',name:'Ferme A',town:'',color:'#28755b'},{id:'b',name:'Confidentiel B',town:'',color:'#28755b'}],entries:[entry('ea','a',day),entry('eb','b',day)],absenceReasons:{},absenceOptions:[]};
+    state.profile=editedProfile;
     activeMonth = localDate(day);saveState();
     document.querySelector('.nav-button[data-view="farms"]').click();
     document.querySelector('[data-client-edit="a"]').click();select('farmRate').value='31.75';select('farmForm').requestSubmit();
@@ -27,7 +40,8 @@ async function checkUi() {
     const restored=loadState();expect(restored.entries.length===2 && restored.absenceOptions.includes('Formation privée'),'Sauvegarde locale incomplète.');
     const clean=LcmcSyncCore.clean(restored);expect(clean.farms[0].hourlyRate===31.75&&clean.entries[0].hourlyRate===31.75&&clean.absenceReasons['2026-11-30']==='Formation privée','Données omises de la synchronisation.');
     const local=structuredClone(clean),remote=structuredClone(clean);local.absenceReasons['2026-12-02']='RTT';remote.absenceReasons['2026-12-03']='Vacances';
-    const merged=LcmcSyncCore.merge(clean,local,remote);expect(!merged.conflicts.length&&merged.data.absenceReasons['2026-12-02']==='RTT'&&merged.data.absenceReasons['2026-12-03']==='Vacances','Fusion des absences incorrecte.');
+    local.profile.company='Ferme Martin';remote.profile.town='Les Touches';
+    const merged=LcmcSyncCore.merge(clean,local,remote);expect(merged.data.profile.company==='Ferme Martin'&&merged.data.profile.town==='Les Touches','Le profil modifié sur deux appareils se fusionne par champ.');expect(!merged.conflicts.length&&merged.data.absenceReasons['2026-12-02']==='RTT'&&merged.data.absenceReasons['2026-12-03']==='Vacances','Fusion des absences incorrecte.');
     document.querySelector('.nav-button[data-view="farms"]').click();document.querySelector('[data-client-report="a"]').click();
     expect(select('reportMonth').value==='2026-12' && select('clientReportSummary').textContent.includes('63,5'),'Résumé du relevé incorrect.');
     let saved='',printed='';window.Capacitor={isNativePlatform:()=>true,Plugins:{Filesystem:{checkPermissions:async()=>({publicStorage:'granted'}),writeFile:async({data})=>{saved=data},readFile:async()=>({data:saved})},LcmcPrint:{printPdf:async({data})=>{printed=data}}}};
@@ -35,6 +49,9 @@ async function checkUi() {
     await printClientReport();expect(saved&&printed===saved,'Impression et export PDF incohérents.');
     const pdf=atob(saved),hex=t=>Array.from(t,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
     expect(pdf.startsWith('%PDF-1.4')&&pdf.includes(hex('Ferme A'))&&pdf.includes(hex('63,50 EUR'))&&!pdf.includes(hex('Confidentiel B'))&&!pdf.includes(hex('Formation privée')),'Le relevé client est incomplet ou contient des données privées.');
+    expect(pdf.includes(hex('Camille Martin'))&&pdf.includes(hex('Travaux Martin - Nort-sur-Erdre'))&&!pdf.includes(hex('Romain Rincé')),'Le relevé client doit utiliser le profil saisi.');
+    const generalPdf=buildHoursPdf(state.entries,localDate(day));
+    expect(generalPdf.includes(hex('Camille Martin'))&&!generalPdf.includes(hex('Romain Rincé')),'Le PDF général doit utiliser le profil saisi.');
     const busyMonth=Array.from({length:95},(_,i)=>({...entry('many'+i,'a',day),notes:'Intervention '+i}));
     expect(!/\/Count 1\b/.test(buildHoursPdf(busyMonth,localDate(day),'a')),'Un long relevé client doit être paginé.');
     select('clientReportDialog').close();
@@ -92,6 +109,6 @@ server.listen(0,'127.0.0.1',()=>{
     clearTimeout(timeout);server.close();fs.rmSync(temp,{recursive:true,force:true,maxRetries:3});
     const result=output.match(/<html[^>]*data-client-tests="([^"]*)"/s)?.[1];
     if(code!==0||result!=='passed'){console.error(result||'Le navigateur ne termine pas le parcours client.');process.exitCode=1;}
-    else console.log('Tarifs, absences, synchronisation, confidentialité, impression, PDF et bilan glissant par client validés.');
+    else console.log('Tarifs, absences, synchronisation, confidentialité, impression, profil modifiable, PDF et bilan glissant par client validés.');
   });
 });

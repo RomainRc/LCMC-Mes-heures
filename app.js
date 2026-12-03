@@ -3,7 +3,7 @@ const monthNames=['janvier','février','mars','avril','mai','juin','juillet','ao
 const shortMonths=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const dateFormatters=new Map();
 const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',minimumFractionDigits:0,maximumFractionDigits:2});
-const defaultState={rate:25,farms:[{id:'lcdc',name:'Client principal',town:'Erdre et Loire',color:'#28755b'}],entries:[],nonWorkingDays:[],absenceReasons:{},absenceOptions:[],deletedFarmIds:[],lastFarmId:'',lastEntryId:''};
+const defaultState={rate:25,profile:normaliseProfile(),farms:[],entries:[],nonWorkingDays:[],absenceReasons:{},absenceOptions:[],deletedFarmIds:[],lastFarmId:'',lastEntryId:''};
 let state=loadState();let activeMonth=new Date();activeMonth.setDate(1);let selectedDate=isoDate(new Date());let installPrompt;let editingEntryId=null;let entryForceNew=false;let entryTemplateSourceId=null;
 const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s)];
 // Une réponse réseau ne doit jamais reconstruire un bouton pendant un appui.
@@ -31,6 +31,34 @@ const kmHelp=document.createElement('small');kmHelp.textContent='Facultatif. Tot
 $('#entryNotes').closest('label').insertAdjacentElement('beforebegin',kmLabel);
 const kmMonthly=$('#monthlyKilometres');
 function validDayDate(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&isoDate(localDate(value))===value}
+function normaliseProfile(profile){
+  const field=(value,limit)=>typeof value==='string'?value.trim().replace(/\s+/g,' ').slice(0,limit):'';
+  return {name:field(profile?.name,80),company:field(profile?.company,100),town:field(profile?.town,60)};
+}
+function renderProfile(){
+  const {name,company,town}=state.profile;
+  const title=name||company;
+  $('#profileDisplayName').textContent=title||'Ton profil';
+  $('#profileDisplayCompany').textContent=company;
+  $('#profileDisplayCompany').hidden=!name||!company;
+  $('#profileDisplayTown').textContent=town;
+  $('#profileDisplayTown').hidden=!town;
+  $('#profileInitials').textContent=title.split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]||'').join('').toLocaleUpperCase('fr');
+  $('#profileInitials').hidden=!title;
+  $('#profileAvatarIcon').toggleAttribute('hidden',!!title);
+}
+function openProfileForm(){
+  $('#profileName').value=state.profile.name;
+  $('#profileCompany').value=state.profile.company;
+  $('#profileTown').value=state.profile.town;
+  $('#profileDialog').showModal();
+}
+function applyProfile(event){
+  event.preventDefault();
+  state.profile=normaliseProfile(Object.fromEntries(new FormData(event.currentTarget)));
+  saveState();$('#profileDialog').close();toast('Profil enregistré');
+}
+
 function optionalRate(value){
   if(value===null||value===undefined||value==='')return undefined;
   const n=Number(value);
@@ -147,6 +175,7 @@ function loadState(){
     const loaded={...structuredClone(defaultState),...JSON.parse(localStorage.getItem(STORE_KEY)||'{}')};
     loaded.nonWorkingDays=normaliseNonWorkingDays(loaded.nonWorkingDays,loaded.entries);
     loaded.deletedFarmIds=normaliseDeletedFarmIds(loaded.deletedFarmIds);
+    loaded.profile=normaliseProfile(loaded.profile);
     Object.assign(loaded,absenceDetails(loaded,loaded.nonWorkingDays));
     return loaded;
   }catch{return structuredClone(defaultState)}
@@ -363,7 +392,7 @@ function renderSelectedDay(){
   const add=$('#addSelectedDayHours');if(add)add.onclick=()=>openEntry(selectedDate);
   bindEditButtons();$$('[data-delete]').forEach(button=>button.onclick=()=>requestEntryDeletion([button.dataset.delete]));
 }
-function renderAll(){renderStats();renderHomeClients();renderRecent();renderFarms();renderCalendar();renderHomeDayOff();renderRepeatShortcut();$('#rateInput').value=state.rate;$('#todayLabel').textContent=capitalize(new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}));renderPdfMonthPicker();document.dispatchEvent(new Event('lcmc:state-rendered'))}
+function renderAll(){renderStats();renderHomeClients();renderProfile();renderRecent();renderFarms();renderCalendar();renderHomeDayOff();renderRepeatShortcut();$('#rateInput').value=state.rate;$('#todayLabel').textContent=capitalize(new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}));renderPdfMonthPicker();document.dispatchEvent(new Event('lcmc:state-rendered'))}
 function navigate(view){$$('.view').forEach(v=>v.classList.toggle('active',v.id===`${view}View`));$$('.nav-button').forEach(button=>{const active=button.dataset.view===view;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')});scrollTo({top:0,behavior:'auto'});if(view==='calendar')renderCalendar();else if(view==='home')renderHomeClients()}
 function lastReusableEntry(){
   const active=new Set(activeFarms().map(farm=>farm.id));
@@ -620,6 +649,8 @@ $$('[data-close-dialog]').forEach(b=>b.onclick=()=>b.dataset.closeDialog==='entr
 $('#prevMonth').onclick=$('#calPrev').onclick=()=>changeMonth(-1);$('#nextMonth').onclick=$('#calNext').onclick=()=>changeMonth(1);$('#menuButton').onclick=()=>navigate('profile');$('#addFarmButton').onclick=()=>openFarmForm();
 $('#networkBadge').onclick=()=>{navigate('profile');$('#lcmcSyncPanel')?.scrollIntoView({block:'start',behavior:'smooth'})};
 $('#homeRepeatButton').onclick=repeatLastEntry;
+$('#editProfile').onclick=openProfileForm;
+$('#profileForm').onsubmit=applyProfile;
 $('#homeDayOff').onclick=()=>openAbsence(isoDate(new Date()));
 $('#absenceForm').onsubmit=e=>{e.preventDefault();applyAbsence()};
 $('#absenceClear').onclick=()=>applyAbsence(true);
@@ -645,7 +676,7 @@ $('#backupButton').onclick=async()=>{
   try{await download(JSON.stringify(state,null,2),`sauvegarde-lcmc-${isoDate(new Date())}.json`,'application/json')}
   finally{button.disabled=false;button.textContent='Enregistrer une sauvegarde'}
 };
-$('#restoreInput').onchange=async e=>{try{if(!e.target.files?.length)return;const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data.entries)||!Array.isArray(data.farms))throw 0;const restored={...structuredClone(defaultState),...data};restored.nonWorkingDays=normaliseNonWorkingDays(data.nonWorkingDays,data.entries,true);restored.deletedFarmIds=normaliseDeletedFarmIds(data.deletedFarmIds,true);Object.assign(restored,absenceDetails(restored,restored.nonWorkingDays));state=restored;saveState();toast('Sauvegarde restaurée')}catch{toast('Fichier de sauvegarde invalide')}finally{e.target.value=''}};
+$('#restoreInput').onchange=async e=>{try{if(!e.target.files?.length)return;const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data.entries)||!Array.isArray(data.farms))throw 0;const restored={...structuredClone(defaultState),...data,profile:normaliseProfile(Object.hasOwn(data,'profile')?data.profile:state.profile)};restored.nonWorkingDays=normaliseNonWorkingDays(data.nonWorkingDays,data.entries,true);restored.deletedFarmIds=normaliseDeletedFarmIds(data.deletedFarmIds,true);Object.assign(restored,absenceDetails(restored,restored.nonWorkingDays));state=restored;saveState();toast('Sauvegarde restaurée')}catch{toast('Fichier de sauvegarde invalide')}finally{e.target.value=''}};
 function showFileResult(message,failed=false){
   let status=document.getElementById('fileSaveResult');
   if(!status){
@@ -812,7 +843,11 @@ function buildHoursPdf(entries, monthDate=activeMonth, clientId=null) {
     commands=[];
     text('LCMC / MES HEURES',left,layout.height-27,10,true,green);
     text(`${capitalize(monthNames[month])} ${year}`,left,layout.height-53,22,true);
-    text('Romain Rincé',right,layout.height-27,10,false,muted,'right');
+    const author=state.profile.name;
+    if(author){
+      const lines=wrap(author,390,9);
+      lines.forEach((value,index)=>text(value,right,layout.height-23-index*10,9,false,muted,'right'));
+    }
     if(clientId){
       const name=getFarm(clientId).name;const lines=wrap(name,305,10);
       text(lines[0],right,layout.height-44,10,true,navy,'right');
@@ -857,7 +892,8 @@ function buildHoursPdf(entries, monthDate=activeMonth, clientId=null) {
       [left,bounds[7],bounds[8],right].forEach(x=>rule(x,rowTop,x,rowTop-totalsHeight));
       rule(left,rowTop-totalsHeight,right,rowTop-totalsHeight);
     }
-    text('Le Coup de Main du Coin - Erdre et Loire',left,18,8,false,muted);
+    const business=[state.profile.company,state.profile.town].filter(Boolean).join(' - ');
+    if(business)wrap(business,tableWidth-45,8).forEach((value,index)=>text(value,left,23-index*9,8,false,muted));
     text(`${pageIndex+1} / ${pages.length}`,right,18,8,false,muted,'right');
     const stream=commands.join('\n'),pageId=objects.length+1;
     pageIds.push(pageId);
@@ -964,7 +1000,8 @@ function reportNotice(message){const el=$('#clientReportResult');el.textContent=
 function browserPrintClient(entries,id,month){
   const popup=window.open('','_blank');if(!popup)throw Error('Autorise la fenêtre d’impression dans ton navigateur.');
   const farm=getFarm(id),rows=entries.map(e=>`<tr><td>${escapeHtml(formatDate(e.date,{day:'2-digit',month:'2-digit'}))}</td><td>${escapeHtml(formatSchedule(e))}</td><td>${Number(e.breakMinutes)||0}</td><td>${displayHours(hoursFor(e))}</td><td>${displayKm(kilometresFor(e))}</td><td>${euro(appliedRate(e))}</td><td>${euro(amountCents(e)/100)}</td><td>${escapeHtml(e.notes||'')}</td></tr>`).join('');
-  popup.document.open();popup.document.write(`<!doctype html><html lang="fr"><meta charset="utf-8"><title>Relevé de ${escapeHtml(farm.name)}</title><style>@page{size:A4 portrait;margin:13mm}body{font:12px system-ui;color:#203e53}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5px;border-bottom:1px solid #bbb;overflow-wrap:anywhere}tr{break-inside:avoid}thead{display:table-header-group}</style><h1>${escapeHtml(farm.name)}</h1><p>${pdfMonthLabel(month)} · Relevé d’heures</p><table><thead><tr>${['Jour','Horaires','Pause (min)','Heures','Km','Tarif / h','Montant','Notes'].map(t=>'<th>'+t+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table><p><b>Total du mois · ${displayHours(entries.reduce((h,e)=>h+hoursFor(e),0))} · ${displayKm(totalKm(entries))} · ${euro(totalRevenue(entries))}</b></p></html>`);popup.document.close();popup.focus();popup.print();
+  const author=[state.profile.name,state.profile.company,state.profile.town].filter(Boolean).join(' · ');
+  popup.document.open();popup.document.write(`<!doctype html><html lang="fr"><meta charset="utf-8"><title>Relevé de ${escapeHtml(farm.name)}</title><style>@page{size:A4 portrait;margin:13mm}body{font:12px system-ui;color:#203e53}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5px;border-bottom:1px solid #bbb;overflow-wrap:anywhere}tr{break-inside:avoid}thead{display:table-header-group}</style><h1>${escapeHtml(farm.name)}</h1><p>${pdfMonthLabel(month)} · Relevé d’heures</p>${author?`<p>${escapeHtml(author)}</p>`:''}<table><thead><tr>${['Jour','Horaires','Pause (min)','Heures','Km','Tarif / h','Montant','Notes'].map(t=>'<th>'+t+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table><p><b>Total du mois · ${displayHours(entries.reduce((h,e)=>h+hoursFor(e),0))} · ${displayKm(totalKm(entries))} · ${euro(totalRevenue(entries))}</b></p></html>`);popup.document.close();popup.focus();popup.print();
 }
 async function printClientReport(){
   const {id,month,entries}=clientReportData();if(!entries.length)return;
@@ -1000,7 +1037,7 @@ $('#exportButton').insertAdjacentElement('beforebegin',calendarPdf);
 renderPdfMonthPicker();
 let versionLabel=$('#appVersion');
 if(!versionLabel){versionLabel=document.createElement('p');versionLabel.className='privacy-note';$('#profileView').appendChild(versionLabel);}
-versionLabel.textContent='Version 03.12.2026 · Bilan par client';
+versionLabel.textContent='Version 03.12.2026 · Profil personnalisable';
 
 // Fusion a trois versions : base synchronisee, appareil, serveur.
 const LcmcSyncCore = (() => {
@@ -1017,7 +1054,7 @@ const LcmcSyncCore = (() => {
     }
     if(entries.some(e=>!/^\d{4}-\d{2}-\d{2}$/.test(e.date))) throw Error('Une date de sauvegarde est invalide.');
     const days=normaliseNonWorkingDays(s.nonWorkingDays,entries,true);
-    return {detailsVersion:1,...absenceDetails(s,days),rate:Math.max(0,Number(s.rate)||0),farms:farms.sort((a,b)=>a.id.localeCompare(b.id)),entries:entries.sort((a,b)=>a.id.localeCompare(b.id)),nonWorkingDays:days,deletedFarmIds:normaliseDeletedFarmIds(s.deletedFarmIds,true)};
+    return {detailsVersion:1,profile:normaliseProfile(s.profile),...absenceDetails(s,days),rate:Math.max(0,Number(s.rate)||0),farms:farms.sort((a,b)=>a.id.localeCompare(b.id)),entries:entries.sort((a,b)=>a.id.localeCompare(b.id)),nonWorkingDays:days,deletedFarmIds:normaliseDeletedFarmIds(s.deletedFarmIds,true)};
   }
   function alignInitial(local,remote) {
     const l=copy(local),norm=s=>s.trim().toLocaleLowerCase('fr');
@@ -1055,7 +1092,10 @@ const LcmcSyncCore = (() => {
       conflicts.push({path,local:copy(l),remote:copy(r)});
       return copy(preference==='remote'?r:l);
     }
-    const data={rate:value(base.rate,local.rate,remote.rate,'Tarif horaire')};
+    const data={
+      rate:value(base.rate,local.rate,remote.rate,'Tarif horaire'),
+      profile:value(normaliseProfile(base.profile),normaliseProfile(local.profile),normaliseProfile(remote.profile),'Profil')
+    };
     for(const key of ['farms','entries']) {
       const maps=[base,local,remote].map(s=>new Map(s[key].map(v=>[v.id,v])));
       data[key]=[];
@@ -1204,11 +1244,15 @@ if(typeof module!=='undefined'&&module.exports)module.exports=LcmcSyncCore;
       }
       legacy=true;
     }
+    if(!Object.hasOwn(raw,'profile')){
+      raw.profile=meta.base?.profile||state.profile;
+      legacy=legacy||Object.values(normaliseProfile(raw.profile)).some(Boolean);
+    }
     return {data:C.clean(raw),legacy};
   }
   function showConflicts(result,remoteVersion){
     conflict={remoteVersion};resolution=null;
-    const names={morningStart:'début du matin',morningEnd:'fin du matin',afternoonStart:'début de l’après-midi',afternoonEnd:'fin de l’après-midi',breakMinutes:'pause',notes:'notes',kilometres:'kilomètres',name:'nom',town:'commune',color:'couleur'};
+    const names={morningStart:'début du matin',morningEnd:'fin du matin',afternoonStart:'début de l’après-midi',afternoonEnd:'fin de l’après-midi',breakMinutes:'pause',notes:'notes',kilometres:'kilomètres',name:'nom',company:'entreprise',town:'commune',color:'couleur'};
     el('lcmcSyncConflictList').replaceChildren();
     for(const c of result.conflicts){
       const p=document.createElement('p');const value=v=>v===undefined?'supprimé':typeof v==='object'?JSON.stringify(v):String(v);

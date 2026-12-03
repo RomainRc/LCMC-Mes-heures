@@ -1,7 +1,7 @@
 {
   "name": "LCMC · Mes heures",
   "short_name": "Mes heures",
-  "description": "Suivi des heures – Le Coup de Main du Coin Erdre et Loire",
+  "description": "Suivi des heures de travail avec LCMC",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f3ead7",

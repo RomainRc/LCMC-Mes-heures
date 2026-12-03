@@ -364,3 +364,10 @@ dialog input, dialog select, dialog textarea { font-weight: 600; }
 .client-summary-table td { color: #092e25; font-size: clamp(13px,3.8vw,18px); font-weight: 900; font-variant-numeric: tabular-nums; }
 .client-summary-empty { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
 @media (min-width: 700px) { .client-summary { margin-bottom: 14px; padding: 12px 16px 14px; } }
+
+.profile-card { flex-wrap: wrap; }
+.profile-card .avatar { flex: 0 0 56px; }
+.profile-card .profile-identity { flex: 1 1 125px; min-width: 0; overflow-wrap: anywhere; }
+.profile-card #editProfile { margin-left: auto; min-height: 42px; white-space: normal; }
+.profile-card .avatar span { margin-top: 0; }
+#profileDialog { max-height: 88dvh; overflow-y: auto; }
