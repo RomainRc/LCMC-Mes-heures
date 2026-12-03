@@ -85,7 +85,8 @@ public class LcmcPrintPlugin extends Plugin {
                             while (!cancel.isCanceled() && (read = in.read(buffer)) != -1) out.write(buffer, 0, read);
                         }
                     } else if (!selected.isEmpty()) {
-                        try (PdfRenderer pdf = open(source); PdfDocument subset = new PdfDocument()) {
+                        PdfDocument subset = new PdfDocument();
+                        try (PdfRenderer pdf = open(source)) {
                             for (int index : selected) {
                                 if (cancel.isCanceled()) { result.onWriteCancelled(); return; }
                                 try (PdfRenderer.Page page = pdf.openPage(index)) {
@@ -101,7 +102,7 @@ public class LcmcPrintPlugin extends Plugin {
                                 }
                             }
                             subset.writeTo(out);
-                        }
+                        } finally { subset.close(); }
                     }
                     out.flush();
                     if (cancel.isCanceled()) { result.onWriteCancelled(); return; }
