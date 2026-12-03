@@ -124,6 +124,22 @@ async function checkUi() {
     state.farms[0].name='Ferme des Landes';renderAll();
     expect(named()==='Ferme des Landes'&&select('homeClientWeekHours').textContent==='2 h'&&select('homeClientPosition').textContent==='1 / 3','Une ancienne fiche personnalisée doit retrouver ses heures.');
     expect(JSON.stringify(state.entries)===savedEntries&&select('statHours').textContent==='6 h','Le filtrage du bilan ne doit pas modifier les anciennes saisies.');
+    const oldData={rate:25,farms:[{id:'one',name:'Ferme A'},{id:'two',name:'Ferme B',hourlyRate:31}],
+      entries:[entry('default','one',today),entry('specific','two',today),
+        {...entry('free','one',today),hourlyRate:0},{...entry('fixed','one',today),hourlyRate:16}]};
+    localStorage.setItem(STORE_KEY,JSON.stringify(oldData));state=loadState();renderAll();
+    expect(state.rate===0&&select('rateInput').value==='0'&&loadState().defaultRateVersion===1,'La mise à jour doit remplacer une seule fois les anciens 25 €/h.');
+    expect(totalRevenue(state.entries)===144&&farmRate('two')===31&&farmRate('one')===0,'Les montants des saisies et les taux spécifiques doivent être conservés.');
+    openFarmForm('one');expect(select('farmRate').placeholder.includes('0 €/h')&&select('farmRate').closest('label').textContent.includes('Taux horaire'),'La fiche doit annoncer le nouveau taux horaire par défaut.');select('farmDialog').close();
+    select('rateInput').value='25';select('rateInput').dispatchEvent(new Event('change'));
+    expect(loadState().rate===25&&LcmcSyncCore.clean(loadState()).rate===25,'Un taux choisi après la mise à jour doit rester enregistré, même à 25.');
+    const migrated=LcmcSyncCore.clean(oldData);
+    expect(migrated.rate===0&&migrated.entries.find(row=>row.id==='default').hourlyRate===25,'Une ancienne sauvegarde synchronisée doit conserver son historique.');
+    expect(LcmcSyncCore.clean({...oldData,rate:32}).rate===32,'Un ancien taux personnalisé différent de 25 doit être conservé.');
+    const restoreField=select('restoreInput'), transfer=new DataTransfer();
+    transfer.items.add(new File([JSON.stringify(oldData)],'heures.json',{type:'application/json'}));restoreField.files=transfer.files;
+    await restoreField.onchange({target:restoreField});
+    expect(loadState().rate===0&&totalRevenue(state.entries)===144,'Restaurer un ancien fichier doit appliquer la même migration.');
     document.documentElement.dataset.clientTests='passed';
   } catch (error) { document.documentElement.dataset.clientTests=error.stack||error.message; }
 }
