@@ -1,0 +1,67 @@
+// Run the mobile interface in a real browser with an isolated, temporary profile.
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const root = path.resolve(__dirname, '..');
+
+async function checkUi() {
+  const expect = (condition, message) => { if (!condition) throw Error(message); };
+  const select = id => document.getElementById(id);
+  try {
+    const entry = (id, farmId, date) => ({id,farmId,date,morningStart:'08:00',morningEnd:'10:00',kilometres:12,notes:'',breakMinutes:0});
+    const day = '2026-12-01';
+    state = {...structuredClone(defaultState), farms:[{id:'a',name:'Ferme A',town:'',color:'#28755b'},{id:'b',name:'Confidentiel B',town:'',color:'#28755b'}],entries:[entry('ea','a',day),entry('eb','b',day)],absenceReasons:{},absenceOptions:[]};
+    activeMonth = localDate(day);saveState();
+    document.querySelector('.nav-button[data-view="farms"]').click();
+    document.querySelector('[data-client-edit="a"]').click();select('farmRate').value='31.75';select('farmForm').requestSubmit();
+    expect(state.farms[0].hourlyRate===31.75 && appliedRate(state.entries[0])===25,'Le nouveau tarif a modifié la saisie historique.');
+    document.querySelector('[data-client-edit="a"]').click();select('applyRateHistory').checked=true;select('farmForm').requestSubmit();
+    expect(totalRevenue(state.entries)===113.5&&appliedRate(state.entries[1])===25,'Montants client et mois incorrects.');
+    document.querySelector('[data-client-entry="a"]').click();expect(select('entryFarm').value==='a','Saisie non présélectionnée.');select('entryDialog').close();
+    document.querySelector('.nav-button[data-view="calendar"]').click();selectCalendarDay('2026-12-02');select('calendarAbsence').click();
+    select('absenceScope').value='week';select('absenceReason').value='';select('absenceReason').dispatchEvent(new Event('change'));select('customReason').value='Formation privée';select('absenceForm').requestSubmit();
+    expect(state.nonWorkingDays.length===6 && !state.nonWorkingDays.includes(day) && state.absenceReasons['2026-11-30']==='Formation privée','Absence hebdomadaire incorrecte.');
+    openAbsence('2026-12-02');expect([...select('absenceReason').options].some(o=>o.value==='Formation privée'),'Motif personnalisé manquant.');select('absenceDialog').close();
+    const restored=loadState();expect(restored.entries.length===2 && restored.absenceOptions.includes('Formation privée'),'Sauvegarde locale incomplète.');
+    const clean=LcmcSyncCore.clean(restored);expect(clean.farms[0].hourlyRate===31.75&&clean.entries[0].hourlyRate===31.75&&clean.absenceReasons['2026-11-30']==='Formation privée','Données omises de la synchronisation.');
+    const local=structuredClone(clean),remote=structuredClone(clean);local.absenceReasons['2026-12-02']='RTT';remote.absenceReasons['2026-12-03']='Vacances';
+    const merged=LcmcSyncCore.merge(clean,local,remote);expect(!merged.conflicts.length&&merged.data.absenceReasons['2026-12-02']==='RTT'&&merged.data.absenceReasons['2026-12-03']==='Vacances','Fusion des absences incorrecte.');
+    document.querySelector('.nav-button[data-view="farms"]').click();document.querySelector('[data-client-report="a"]').click();
+    expect(select('reportMonth').value==='2026-12' && select('clientReportSummary').textContent.includes('63,5'),'Résumé du relevé incorrect.');
+    let saved='',printed='';window.Capacitor={isNativePlatform:()=>true,Plugins:{Filesystem:{checkPermissions:async()=>({publicStorage:'granted'}),writeFile:async({data})=>{saved=data},readFile:async()=>({data:saved})},LcmcPrint:{printPdf:async({data})=>{printed=data}}}};
+    select('clientReportForm').requestSubmit();for(let i=0;i<8;i++)await Promise.resolve();
+    await printClientReport();expect(saved&&printed===saved,'Impression et export PDF incohérents.');
+    const pdf=atob(saved),hex=t=>Array.from(t,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
+    expect(pdf.startsWith('%PDF-1.4')&&pdf.includes(hex('Ferme A'))&&pdf.includes(hex('63,50 EUR'))&&!pdf.includes(hex('Confidentiel B'))&&!pdf.includes(hex('Formation privée')),'Le relevé client est incomplet ou contient des données privées.');
+    const busyMonth=Array.from({length:95},(_,i)=>({...entry('many'+i,'a',day),notes:'Intervention '+i}));
+    expect(!/\/Count 1\b/.test(buildHoursPdf(busyMonth,localDate(day),'a')),'Un long relevé client doit être paginé.');
+    document.documentElement.dataset.clientTests='passed';
+  } catch (error) { document.documentElement.dataset.clientTests=error.stack||error.message; }
+}
+
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),'lcmc-client-tests-'));
+const server=http.createServer((req,res)=>{
+  const name=new URL(req.url,'http://localhost').pathname;
+  if(name==='/'){
+    const page=fs.readFileSync(path.join(root,'index.html'),'utf8').replace('</body>',`<script>(${checkUi.toString()})()</script></body>`);
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(page);return;
+  }
+  const file=path.resolve(root,'.'+name);
+  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
+  const type={'.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.woff2':'font/woff2'}[path.extname(file)]||'application/octet-stream';
+  res.writeHead(200,{'Content-Type':type});fs.createReadStream(file).pipe(res);
+});
+server.listen(0,'127.0.0.1',()=>{
+  const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--disable-gpu','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking',`--user-data-dir=${temp}`,'--dump-dom','--virtual-time-budget=7000',`http://127.0.0.1:${server.address().port}/`]);
+  let output='';chrome.stdout.on('data',data=>{output+=data});chrome.stderr.resume();
+  const timeout=setTimeout(()=>chrome.kill('SIGKILL'),45000);
+  chrome.on('error',error=>console.error(error.message));
+  chrome.on('close',code=>{
+    clearTimeout(timeout);server.close();fs.rmSync(temp,{recursive:true,force:true,maxRetries:3});
+    const result=output.match(/<html[^>]*data-client-tests="([^"]*)"/s)?.[1];
+    if(code!==0||result!=='passed'){console.error(result||'Le navigateur ne termine pas le parcours client.');process.exitCode=1;}
+    else console.log('Tarifs, absences, synchronisation, confidentialité, impression et PDF client validés.');
+  });
+});

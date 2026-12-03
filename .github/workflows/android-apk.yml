@@ -40,6 +40,9 @@ jobs:
           printf '%s' "$LCMC_SIGNING_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/lcmc-signing.jks"
           keytool -list -keystore "$RUNNER_TEMP/lcmc-signing.jks" -storepass android -alias androiddebugkey > /dev/null
 
+      - name: Tester les relevés clients et les absences
+        run: node tests/client-reports.cjs
+
       - name: Preparer les fichiers
         run: |
           mkdir -p www/assets

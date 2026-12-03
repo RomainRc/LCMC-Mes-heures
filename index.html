@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="LCMC-icon.png">
   <link rel="stylesheet" href="styles.css?v=20260920-2">
   <link rel="stylesheet" href="theme-v2.css?v=20261102-1">
-  <link rel="stylesheet" href="lcmc-ui.css?v=20261202-1">
+  <link rel="stylesheet" href="lcmc-ui.css?v=20261203-1">
 </head>
 <body>
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -105,7 +105,7 @@
         <div class="page-heading"><div><span class="eyebrow">Mon activité</span><h1>Profil & réglages</h1></div></div>
         <section class="card profile-card"><div class="avatar">RR</div><div><strong>Romain Rincé</strong><span>Le Coup de Main du Coin</span><small>Erdre et Loire</small></div></section>
         <section class="settings-card">
-          <label>Tarif horaire <span><input id="rateInput" type="number" min="0" step="0.5"> € / h</span></label>
+          <label>Tarif horaire par défaut <span><input id="rateInput" type="number" min="0" step="0.01"> € / h</span></label>
           <label class="entry-motion-setting" for="entryMotionSelect">
             <span>Animation des fenêtres</span>
             <select id="entryMotionSelect" aria-describedby="entryMotionHint">
@@ -189,13 +189,34 @@
       <label>Nom de l’exploitation<input id="farmName" required placeholder="Ex. GAEC des Prés"></label>
       <label>Commune<input id="farmTown" placeholder="Ex. Ancenis-Saint-Géréon"></label>
       <label>Couleur<select id="farmColor"><option value="#28755b">Vert</option><option value="#1d5c8e">Bleu</option><option value="#d0911d">Jaune</option><option value="#7755a5">Violet</option></select></label>
+      <label>Tarif horaire du client (€ / h)<input id="farmRate" type="number" min="0" step="0.01" inputmode="decimal"></label>
+      <label id="applyRateLabel" class="inline-check" hidden><input id="applyRateHistory" type="checkbox">Appliquer aussi ce tarif aux heures déjà saisies de ce client</label>
       <button class="primary-button full" type="submit">Ajouter l’exploitation</button>
     </form>
   </dialog>
 
+  <dialog id="clientReportDialog" aria-labelledby="clientReportTitle"><form id="clientReportForm">
+    <div class="dialog-head"><h2 id="clientReportTitle">Relevé client</h2><button class="close-button" type="button" data-close-dialog="clientReportDialog" aria-label="Fermer">×</button></div>
+    <label>Client<select id="reportClient"></select></label>
+    <label>Mois du relevé<input id="reportMonth" type="month" required></label>
+    <p id="clientReportSummary" role="status"></p>
+    <button id="clientSavePdf" class="primary-button full" type="submit">Enregistrer le PDF</button>
+    <button id="clientPrint" class="outline-button full" type="button">Imprimer le relevé</button>
+    <p id="clientReportResult" role="status" hidden></p>
+  </form></dialog>
+  <dialog id="absenceDialog" aria-labelledby="absenceTitle"><form id="absenceForm">
+    <div class="dialog-head"><h2 id="absenceTitle">Période non travaillée</h2><button class="close-button" type="button" data-close-dialog="absenceDialog" aria-label="Fermer">×</button></div>
+    <label>Date<input id="absenceDate" type="date" required></label>
+    <label>Durée<select id="absenceScope"><option value="day">Cette journée</option><option value="week">Semaine entière (lundi à dimanche)</option></select></label>
+    <label>Motif<select id="absenceReason"></select></label>
+    <label id="customReasonLabel" hidden>Nouveau motif<input id="customReason" maxlength="60" placeholder="Ex. Formation"></label>
+    <p id="absencePreview" role="status"></p>
+    <button class="primary-button full" type="submit" id="absenceSave">Enregistrer</button>
+    <button class="outline-button full" type="button" id="absenceClear" hidden>Retirer le statut sur cette période</button>
+  </form></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="lcmc-system-bars.js?v=20261102-1"></script>
-  <script src="app.js?v=20261202-1"></script>
+  <script src="app.js?v=20261203-1"></script>
 </body>
 </html>
 

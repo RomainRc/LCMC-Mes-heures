@@ -332,3 +332,14 @@ dialog input, dialog select, dialog textarea { font-weight: 600; }
   .home-day-off, .home-pdf-button { min-height: 44px; padding: 8px; }
   .recent-panel { margin-top: 10px; padding: 10px; }
 }
+
+.farm-item { flex-wrap: wrap; }
+.farm-item .farm-info { flex: 1 1 110px; }
+.farm-item .client-tools { display: flex; flex-wrap: wrap; gap: 7px; width: 100%; }
+.client-tools button, .absence-edit { min-height: 42px; padding: 6px 12px; border: 1px solid #c9dbc6; border-radius: 12px; background: #f3f8f0; color: #15583b; font: inherit; font-size: 13px; font-weight: 800; }
+#clientReportForm, #absenceForm { display: grid; gap: 12px; }
+#clientReportDialog, #absenceDialog, #farmDialog { max-height: 88dvh; overflow-y: auto; }
+#farmForm .inline-check { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+#farmForm .inline-check input { width: auto; flex: none; }
+#clientReportSummary, #absencePreview, #clientReportResult { margin: 0; overflow-wrap: anywhere; }
+#clientReportResult { color: #1b6347; white-space: pre-line; }
