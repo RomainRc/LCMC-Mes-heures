@@ -104,7 +104,7 @@ async function checkUi() {
     select('replacementKm').checked=true;
     select('replacementForm').requestSubmit();
     const specimen=await currentPdf.file.text();
-    expect(currentPdf.name.startsWith('remplacement-')&&specimen.includes(hex('Adhérent témoin'))&&specimen.includes(hex('1,50'))&&specimen.includes(hex('0,50'))&&!specimen.includes(hex('Confidentiel B')),'La feuille doit isoler le client et respecter la répartition des heures.');
+    expect(currentPdf.name.startsWith('remplacement-')&&specimen.includes(hex('Camille Martin'))&&specimen.includes(hex('Adhérent témoin'))&&specimen.includes(hex('1,50'))&&specimen.includes(hex('0,50'))&&!specimen.includes(hex('Confidentiel B')),'La feuille doit isoler le client et respecter la répartition des heures.');
     select('pdfPreview').close();select('replacementDialog').close();
     openReplacement('2028-02');
     expect(!select('replacementMember').value&&!select('replacementAddress').value&&select('replacementOptions').hidden,'La feuille vierge contient des coordonnées d’une autre fiche.');
@@ -112,7 +112,8 @@ async function checkUi() {
     const blank=await currentPdf.file.text();
     expect(blank.includes(hex('Février 2028'))&&blank.includes('<'+hex('29')+'> Tj')&&!blank.includes('<'+hex('30')+'> Tj')&&blank.includes('/Count 2')&&blank.includes(hex("Date et signature de l'exploitant")),'La feuille vierge doit suivre le calendrier et prévoir la signature.');
     select('pdfPreview').close();select('replacementDialog').close();
-    expect(parseInt(getComputedStyle(document.querySelector('.stat-primary strong')).fontWeight,10)<=700,'Totaux encore trop gras sur le tableau de bord.');
+    const weight=el=>Number(getComputedStyle(el).fontWeight);
+    expect(weight(document.body)===600&&weight(select('replacementAgent'))===525&&weight(document.querySelector('.stat-primary strong'))===750,'La graisse intermédiaire doit distinguer les textes, les champs et les totaux.');
 
     select('clientReportDialog').close();
     select('homePdfButton').click();
