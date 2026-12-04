@@ -84,6 +84,7 @@ async function checkUi() {
     switchTo('employer');
     const generalPdf=buildHoursPdf(state.entries,localDate(day));
     expect(generalPdf.includes(hex('Employeur / notes'))&&select('clientReportTitle').textContent==='Relevé employeur','La préférence doit être appliquée aux relevés et au PDF général.');
+    for(const document of [generalPdf,pdf])expect(document.includes('/Subtype /Image')&&document.includes('/HoursLogo Do'),'Le relevé standard doit intégrer et dessiner le logo LCMC.');
     switchTo('client');
     expect(generalPdf.includes(hex('Camille Martin'))&&!generalPdf.includes(hex('Romain Rincé')),'Le PDF général doit utiliser le profil saisi.');
     const shifts=['16:15','08:01','08:02'].map((end,i)=>({...entry('decimal'+i,'a',day),morningEnd:end,breakMinutes:i===2?1:0,hourlyRate:25}));
@@ -104,6 +105,7 @@ async function checkUi() {
     select('replacementKm').checked=true;
     select('replacementForm').requestSubmit();
     const specimen=await currentPdf.file.text();
+    expect(!specimen.includes('/HoursLogo'),'La feuille de remplacement conserve sa propre présentation.');
     expect(currentPdf.name.startsWith('remplacement-')&&specimen.includes(hex('Camille Martin'))&&specimen.includes(hex('LCMC Mes Heures'))&&specimen.includes(hex('Feuille de remplacement'))&&specimen.includes(hex('Adhérent témoin'))&&specimen.includes(hex('1,50'))&&specimen.includes(hex('0,50'))&&!specimen.includes(hex('Confidentiel B')),'La feuille doit isoler le client et respecter la répartition des heures.');
     select('pdfPreview').close();select('replacementDialog').close();
     openReplacement('2028-02');
