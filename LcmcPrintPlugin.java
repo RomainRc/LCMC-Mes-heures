@@ -1,6 +1,8 @@
 package fr.lcmc.mesheures;
 
 import android.content.Context;
+import android.content.ClipData;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.RectF;
@@ -9,17 +11,21 @@ import android.graphics.pdf.PdfRenderer;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.ParcelFileDescriptor;
+import android.net.Uri;
 import android.print.PageRange;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintDocumentInfo;
 import android.print.PrintManager;
 import android.util.Base64;
+import androidx.core.content.FileProvider;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
+import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -29,14 +35,74 @@ import java.util.concurrent.Executors;
 
 @CapacitorPlugin(name = "LcmcPrint")
 public class LcmcPrintPlugin extends Plugin {
+    private File temporaryPdf(PluginCall call, File directory) throws IOException {
+        byte[] data = Base64.decode(call.getString("data", ""), Base64.DEFAULT);
+        File file = File.createTempFile("releve-", ".pdf", directory);
+        try (FileOutputStream stream = new FileOutputStream(file)) {
+            stream.write(data);
+        } catch (IOException error) {
+            file.delete();
+            throw error;
+        }
+        return file;
+    }
+
+    @PluginMethod
+    public void previewPage(PluginCall call) {
+        File file = null;
+        try {
+            file = temporaryPdf(call, getContext().getCacheDir());
+            try (PdfRenderer pdf = open(file);
+                 PdfRenderer.Page page = pdf.openPage(call.getInt("page", 0))) {
+                float scale = 2000f / Math.max(page.getWidth(), page.getHeight());
+                Bitmap bitmap = Bitmap.createBitmap(Math.max(1, Math.round(page.getWidth() * scale)),
+                    Math.max(1, Math.round(page.getHeight() * scale)), Bitmap.Config.ARGB_8888);
+                try {
+                    bitmap.eraseColor(Color.WHITE);
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                    ByteArrayOutputStream image = new ByteArrayOutputStream();
+                    if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, image)) throw new IOException("Rendu impossible");
+                    JSObject result = new JSObject();
+                    result.put("pageCount", pdf.getPageCount());
+                    result.put("image", Base64.encodeToString(image.toByteArray(), Base64.NO_WRAP));
+                    call.resolve(result);
+                } finally { bitmap.recycle(); }
+            }
+        } catch (Exception error) { call.reject("Impossible d’afficher cette page du PDF", error); }
+        finally { if (file != null) file.delete(); }
+    }
+
+    @PluginMethod
+    public void sharePdf(PluginCall call) {
+        try {
+            File dir = new File(getContext().getCacheDir(), "releves-partages");
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Dossier temporaire indisponible");
+            File[] old = dir.listFiles();
+            if (old != null) for (File f : old) {
+                if (f.lastModified() < System.currentTimeMillis() - 86400000L) f.delete();
+            }
+            File file = temporaryPdf(call, dir);
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider",
+                file, call.getString("name", "releve-heures.pdf"));
+            Intent send = new Intent(Intent.ACTION_SEND).setType("application/pdf");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.setClipData(ClipData.newRawUri("PDF", uri));
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().runOnUiThread(() -> {
+                try {
+                    getActivity().startActivity(Intent.createChooser(send, "Partager le PDF"));
+                    call.resolve();
+                } catch (RuntimeException error) { file.delete(); call.reject("Partage indisponible", error); }
+            });
+        } catch (Exception error) { call.reject("Impossible de préparer le PDF à partager", error); }
+    }
+
     @PluginMethod
     public void printPdf(PluginCall call) {
         final String title = call.getString("title", "Relevé client");
         File prepared = null;
         try {
-            byte[] data = Base64.decode(call.getString("data", ""), Base64.DEFAULT);
-            prepared = File.createTempFile("releve-", ".pdf", getContext().getCacheDir());
-            try (FileOutputStream stream = new FileOutputStream(prepared)) { stream.write(data); }
+            prepared = temporaryPdf(call, getContext().getCacheDir());
             final File source = prepared;
             final int count;
             try (PdfRenderer pdf = open(source)) { count = pdf.getPageCount(); }

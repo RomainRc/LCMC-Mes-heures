@@ -375,3 +375,25 @@ dialog input, dialog select, dialog textarea { font-weight: 600; }
 
 .nav-button[data-view="farms"] > span { max-width: 100%; }
 @media (max-width: 350px) { .nav-button[data-view="farms"] > span { font-size: 10px; } }
+
+#pdfPreview[open] {
+  display: flex; flex-direction: column; width: min(96vw, 880px); height: 92dvh;
+  max-height: calc(100dvh - var(--lcmc-safe-top) - var(--lcmc-safe-bottom) - 12px);
+  box-sizing: border-box; padding: 12px; gap: 8px; overflow: auto; background: #fff;
+}
+.pdf-preview-heading, #pdfPageTools, .pdf-preview-actions { display: flex; align-items: center; gap: 8px; }
+.pdf-preview-heading { justify-content: space-between; }
+.pdf-preview-heading h2, .pdf-preview-heading p, #pdfPreviewStatus { margin: 0; }
+.pdf-preview-heading h2 { font-size: 20px; color: var(--navy); }
+.pdf-preview-heading p, #pdfPreviewStatus { overflow-wrap: anywhere; font-size: 13px; color: var(--muted); }
+#pdfPageTools { justify-content: center; flex-wrap: wrap; font-size: 14px; }
+#pdfPageTools button { min-width: 42px; min-height: 42px; border: 0; border-radius: 12px; background: #eaf5e9; color: var(--green); font-size: 20px; font-weight: 800; }
+#pdfPageTools #pdfZoom { font-size: 14px; padding: 0 12px; }
+#pdfPageTools button:disabled { opacity: .4; }
+#pdfPaper { flex: 1 1 0; min-height: 90px; overflow: auto; background: #e8eee9; border: 1px solid var(--line); }
+#pdfPaper img { display: block; width: 100%; max-width: none; height: auto; }
+#pdfPaper.zoomed img { width: 200%; }
+#pdfPaper iframe { display: block; width: 100%; height: 100%; border: 0; }
+#pdfPreviewStatus:empty { display: none; }
+.pdf-preview-actions { flex-wrap: wrap; }
+.pdf-preview-actions button { flex: 1 1 auto; min-height: 44px; margin: 0; padding: 7px; }

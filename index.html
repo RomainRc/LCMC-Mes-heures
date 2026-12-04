@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="LCMC-icon.png">
   <link rel="stylesheet" href="styles.css?v=20260920-2">
   <link rel="stylesheet" href="theme-v2.css?v=20261102-1">
-  <link rel="stylesheet" href="lcmc-ui.css?v=20261203-5">
+  <link rel="stylesheet" href="lcmc-ui.css?v=20261204-1">
 </head>
 <body>
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -91,7 +91,7 @@
           <button class="primary-button home-add-button" type="button" data-open-entry><span class="action-symbol"><svg class="ui-icon" aria-hidden="true"><use href="#ui-plus"/></svg></span><span>Ajouter mes heures</span><svg class="ui-icon action-arrow" aria-hidden="true"><use href="#ui-chevron"/></svg></button>
           <button class="home-repeat-button" id="homeRepeatButton" type="button" hidden><svg class="ui-icon" aria-hidden="true"><use href="#ui-copy"/></svg><span>Reprendre la dernière saisie</span><svg class="ui-icon action-arrow" aria-hidden="true"><use href="#ui-chevron"/></svg></button>
           <button class="home-day-off" id="homeDayOff" type="button" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#ui-off"/></svg><span>Non travaillé</span></button>
-          <button class="home-pdf-button" id="homePdfButton" type="button" data-export-pdf><svg class="ui-icon" aria-hidden="true"><use href="#ui-pdf"/></svg><span>Exporter PDF</span></button>
+          <button class="home-pdf-button" id="homePdfButton" type="button" data-export-pdf><svg class="ui-icon" aria-hidden="true"><use href="#ui-pdf"/></svg><span>Aperçu PDF</span></button>
         </section>
 
         <section class="section-block recent-panel">
@@ -243,10 +243,29 @@
     <label><span data-client-text="Client" data-employer-text="Employeur">Client</span><select id="reportClient"></select></label>
     <label>Mois du relevé<input id="reportMonth" type="month" required></label>
     <p id="clientReportSummary" role="status"></p>
-    <button id="clientSavePdf" class="primary-button full" type="submit">Enregistrer le PDF</button>
-    <button id="clientPrint" class="outline-button full" type="button">Imprimer le relevé</button>
+    <button id="clientPreviewPdf" class="primary-button full" type="submit">Aperçu du PDF</button>
     <p id="clientReportResult" role="status" hidden></p>
   </form></dialog>
+  <dialog id="pdfPreview" aria-labelledby="pdfPreviewTitle" aria-describedby="pdfPreviewScope">
+    <div class="pdf-preview-heading">
+      <div><h2 id="pdfPreviewTitle">Aperçu du PDF</h2><p id="pdfPreviewScope"></p></div>
+      <button type="button" class="close-button" data-close-dialog="pdfPreview" aria-label="Fermer l’aperçu">×</button>
+    </div>
+    <div id="pdfPageTools" hidden>
+      <button id="pdfPrevPage" type="button" aria-label="Page précédente">‹</button>
+      <span id="pdfPageNumber" aria-live="polite"></span>
+      <button id="pdfNextPage" type="button" aria-label="Page suivante">›</button>
+      <button id="pdfZoom" type="button" aria-pressed="false">Agrandir</button>
+    </div>
+    <div id="pdfPaper"></div>
+    <p id="pdfPreviewStatus" role="status"></p>
+    <button id="pdfRetry" type="button" class="outline-button" hidden>Réessayer</button>
+    <div class="pdf-preview-actions">
+      <button id="pdfPrint" type="button" class="outline-button">Imprimer</button>
+      <button id="pdfShare" type="button" class="primary-button">Partager</button>
+      <button id="pdfSave" type="button" class="outline-button">Enregistrer</button>
+    </div>
+  </dialog>
   <dialog id="absenceDialog" aria-labelledby="absenceTitle"><form id="absenceForm">
     <div class="dialog-head"><h2 id="absenceTitle">Période non travaillée</h2><button class="close-button" type="button" data-close-dialog="absenceDialog" aria-label="Fermer">×</button></div>
     <label>Date<input id="absenceDate" type="date" required></label>
@@ -259,7 +278,7 @@
   </form></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="lcmc-system-bars.js?v=20261102-1"></script>
-  <script src="app.js?v=20261203-8"></script>
+  <script src="app.js?v=20261204-1"></script>
 </body>
 </html>
 

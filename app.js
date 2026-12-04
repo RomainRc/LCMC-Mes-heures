@@ -700,7 +700,7 @@ $('#homeDayOff').onclick=()=>openAbsence(isoDate(new Date()));
 $('#absenceForm').onsubmit=e=>{e.preventDefault();applyAbsence()};
 $('#absenceClear').onclick=()=>applyAbsence(true);
 for(const id of ['absenceDate','absenceScope','absenceReason'])$('#'+id).onchange=refreshAbsence;
-$('#homePdfButton').onclick=()=>{navigate('profile');renderPdfMonthPicker();$('#pdfMonthSelect').value=isoDate(activeMonth).slice(0,7);renderPdfMonthPicker();$('#pdfMonthSelect').scrollIntoView({block:'center',behavior:'smooth'});$('#pdfMonthSelect').focus({preventScroll:true})};
+$('#homePdfButton').onclick=()=>openPdfPreview(isoDate(activeMonth).slice(0,7));
 ['morningStart','morningEnd','afternoonStart','afternoonEnd','breakMinutes'].forEach(id=>$(`#${id}`).addEventListener('input',updateEntryTotal));
 $('#entryDate').addEventListener('change',loadMatchingEntry);$('#entryFarm').addEventListener('change',loadMatchingEntry);
 $('#entryNewButton').addEventListener('click',startAnotherEntry);
@@ -964,7 +964,6 @@ function buildHoursPdf(entries, monthDate=activeMonth, clientId=null) {
   return pdf+`trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
 }
 
-let pdfExportInProgress=false;
 function pdfMonthLabel(monthKey){
   const [year,month]=monthKey.split('-');
   return `${capitalize(monthNames[Number(month)-1])} ${year}`;
@@ -996,42 +995,147 @@ function renderPdfMonthPicker(){
   const hours=`${Math.floor(minutes/60)} h ${String(minutes%60).padStart(2,'0')}`;
   const offCount=state.nonWorkingDays.filter(d=>d.startsWith(selected+'-')).length;
   $('#pdfMonthSummary').textContent=entries.length?`${days} ${days>1?'journées':'journée'} · ${hours} · ${displayKm(totalKm(entries))}`:offCount?`${offCount} jour${offCount>1?'s':''} non travaillé${offCount>1?'s':''}`:'Aucune heure enregistrée pour ce mois.';
-  $('#pdfExportButton').disabled=pdfExportInProgress||(!entries.length&&!offCount);
+  $('#pdfExportButton').disabled=!entries.length&&!offCount;
 }
-async function exportHoursPdf(monthKey=isoDate(activeMonth).slice(0,7),clientId=null){
-  if(pdfExportInProgress)return;
-  if(typeof monthKey!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey)){toast('Choisis un mois à exporter');return;}
-  const entries=entriesForPdfMonth(monthKey).filter(e=>!clientId||e.farmId===clientId);if(!entries.length&&(clientId||!state.nonWorkingDays.some(d=>d.startsWith(monthKey+'-')))){toast('Aucune heure pour le mois sélectionné');return;}
-  const monthDate=localDate(`${monthKey}-01`);
-  pdfExportInProgress=true;
-  const buttons=$$('[data-export-pdf]');buttons.forEach(b=>b.disabled=true);if(clientId)$('#clientSavePdf').disabled=true;
+const previewDialog=$('#pdfPreview');
+let currentPdf=null;
+
+function updatePreviewButtons(doc){
+  const busy=doc.busy;
+  for(const id of ['pdfPrint','pdfSave','pdfShare'])$('#'+id).disabled=busy||!doc.ready;
+  $('#pdfPrevPage').disabled=busy||doc.page<=0;
+  $('#pdfNextPage').disabled=busy||doc.page+1>=doc.count;
+  $('#pdfZoom').disabled=busy||!doc.ready;
+}
+function resetPdfPreview(){
+  const doc=currentPdf;
+  currentPdf=null;
+  $('#pdfPaper').replaceChildren();
+  $('#pdfPaper').classList.remove('zoomed');
+  if(doc?.url)URL.revokeObjectURL(doc.url);
+}
+previewDialog.addEventListener('close',()=>{if(!previewDialog.open)resetPdfPreview()});
+
+async function renderPreviewPage(doc,index){
+  if(doc.busy)return;
+  doc.busy=true;updatePreviewButtons(doc);
+  $('#pdfPreviewStatus').textContent='Chargement de la page…';
   try{
-    const pdf=buildHoursPdf(entries,monthDate,clientId);
-    const slug=clientId?getFarm(clientId).name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').slice(0,60)||contactNoun():'';
-    const name=`heures-lcmc-${slug?slug+'-':''}${monthKey}-${Date.now()}.pdf`;
-    const notify=clientId?reportNotice:showFileResult;
-    if(window.Capacitor?.isNativePlatform?.()){
-      const fs=window.Capacitor.Plugins?.Filesystem;
-      if(!fs)throw new Error('Module de fichiers absent de cet APK');
-      let permission=await fs.checkPermissions();
-      if(permission.publicStorage!=='granted')permission=await fs.requestPermissions();
-      if(permission.publicStorage!=='granted')throw new Error('Accès aux documents refusé');
-      const options={path:`LCMC/${name}`,directory:'DOCUMENTS'};
-      const data=btoa(pdf);
-      await fs.writeFile({...options,data,recursive:true});
-      const saved=await fs.readFile(options);
-      if(saved.data!==data)throw new Error('Vérification du PDF impossible');
-      notify(`PDF de ${pdfMonthLabel(monthKey)} enregistré et vérifié.\nMes fichiers → Stockage interne → Documents → LCMC\n${name}`);
-    }else{
-      const url=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}));
-      const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
-      setTimeout(()=>URL.revokeObjectURL(url),30000);
-      notify(`PDF de ${pdfMonthLabel(monthKey)} demandé au navigateur. Consulte Téléchargements.`);
+    const result=await doc.plugin.previewPage({data:doc.data,page:index});
+    if(currentPdf!==doc||!previewDialog.open)return;
+    const image=new Image();
+    image.alt='Page '+(index+1)+' du relevé de '+doc.label;
+    image.src='data:image/png;base64,'+result.image;
+    await image.decode();
+    if(currentPdf!==doc||!previewDialog.open)return;
+    const paper=$('#pdfPaper');paper.replaceChildren(image);paper.scrollTo(0,0);
+    doc.page=index;doc.count=result.pageCount;doc.ready=true;
+    $('#pdfPageNumber').textContent='Page '+(index+1)+' sur '+doc.count;
+    $('#pdfPageTools').hidden=false;
+    $('#pdfPreviewStatus').textContent='';
+    $('#pdfRetry').hidden=true;
+  }catch(error){
+    if(currentPdf===doc){
+      $('#pdfPreviewStatus').textContent='Aperçu indisponible. '+error.message;
+      doc.retryPage=index;$('#pdfRetry').hidden=false;
     }
-    toast('PDF prêt à imprimer');
-  }catch(error){(clientId?reportNotice:showFileResult)(`Échec de l’export PDF : ${error.message}. Tes heures sont conservées.`,true);toast('Export PDF impossible');}
-  finally{pdfExportInProgress=false;buttons.forEach(b=>b.disabled=false);if(clientId)$('#clientSavePdf').disabled=!clientReportData().entries.length;renderPdfMonthPicker();}
+  }finally{doc.busy=false;if(currentPdf===doc)updatePreviewButtons(doc)}
 }
+function openPdfPreview(monthKey,clientId=null){
+  if(previewDialog.open)return;
+  if(currentPdf)resetPdfPreview();
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey)){toast('Choisis un mois');return}
+  const entries=entriesForPdfMonth(monthKey).filter(e=>!clientId||e.farmId===clientId);
+  if(!entries.length&&(clientId||!state.nonWorkingDays.some(d=>d.startsWith(monthKey+'-')))){toast('Aucune saisie pour ce relevé');return}
+  try{
+    const pdf=buildHoursPdf(entries,localDate(monthKey+'-01'),clientId);
+    const farm=clientId?getFarm(clientId).name:'';
+    const slug=farm.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').slice(0,60);
+    const name='heures-lcmc-'+(slug?slug+'-':'')+monthKey+'-'+Date.now()+'.pdf';
+    const label=(farm||'Tous les '+contactNoun()+'s')+' · '+pdfMonthLabel(monthKey);
+    const cap=window.Capacitor,native=!!cap?.isNativePlatform?.();
+    const doc={label,name,native,page:0,count:0,ready:false,busy:false};
+    if(native){
+      doc.plugin=cap.Plugins?.LcmcPrint||cap.registerPlugin('LcmcPrint');
+      doc.data=btoa(pdf);
+    }else{
+      doc.file=new File([pdf],name,{type:'application/pdf'});
+      doc.url=URL.createObjectURL(doc.file);
+    }
+    currentPdf=doc;
+    $('#pdfPreviewScope').textContent=label;
+    $('#pdfPageTools').hidden=true;$('#pdfRetry').hidden=true;
+    $('#pdfPreviewStatus').textContent='';
+    $('#pdfShare').hidden=!native&&!navigator.canShare?.({files:[doc.file]});
+    $('#pdfZoom').textContent='Agrandir';$('#pdfZoom').setAttribute('aria-pressed','false');
+    previewDialog.showModal();
+    if(native)return renderPreviewPage(doc,0);
+    const frame=document.createElement('iframe');frame.title='Relevé PDF de '+label;
+    frame.src=doc.url+'#view=FitH';$('#pdfPaper').replaceChildren(frame);
+    doc.frame=frame;doc.ready=true;updatePreviewButtons(doc);
+    if(navigator.pdfViewerEnabled===false){
+      const link=document.createElement('a');link.href=doc.url;link.target='_blank';link.rel='noopener';
+      link.textContent='Ouvrir le PDF dans un lecteur';$('#pdfPaper').replaceChildren(link);
+    }
+  }catch(error){if(previewDialog.open)previewDialog.close();resetPdfPreview();(clientId?reportNotice:toast)('Aperçu impossible. '+error.message)}
+}
+$('#pdfPrevPage').onclick=()=>renderPreviewPage(currentPdf,currentPdf.page-1);
+$('#pdfNextPage').onclick=()=>renderPreviewPage(currentPdf,currentPdf.page+1);
+$('#pdfRetry').onclick=()=>renderPreviewPage(currentPdf,currentPdf.retryPage);
+$('#pdfZoom').onclick=()=>{
+  const enlarged=$('#pdfPaper').classList.toggle('zoomed');
+  $('#pdfZoom').setAttribute('aria-pressed',String(enlarged));
+  $('#pdfZoom').textContent=enlarged?'Ajuster':'Agrandir';
+};
+
+async function savePreviewPdf(doc){
+  if(!doc.native){
+    const link=document.createElement('a');link.href=doc.url;link.download=doc.name;
+    document.body.appendChild(link);link.click();link.remove();return 'Téléchargement du PDF demandé.';
+  }
+  const fs=window.Capacitor.Plugins.Filesystem;
+  let permission=await fs.checkPermissions();
+  if(permission.publicStorage!=='granted')permission=await fs.requestPermissions();
+  if(permission.publicStorage!=='granted')throw Error('Accès aux documents refusé.');
+  const options={path:'LCMC/'+doc.name,directory:'DOCUMENTS'};
+  await fs.writeFile({...options,data:doc.data,recursive:true});
+  if((await fs.readFile(options)).data!==doc.data)throw Error('Vérification du PDF impossible.');
+  return 'Enregistré dans Documents → LCMC sous '+doc.name;
+}
+async function previewAction(action){
+  const doc=currentPdf;
+  if(!doc?.ready||doc.busy)return;
+  doc.busy=true;updatePreviewButtons(doc);
+  let notice='';
+  try{
+    if(action==='save')notice=await savePreviewPdf(doc);
+    if(action==='share'){
+      if(doc.native)await doc.plugin.sharePdf({data:doc.data,name:doc.name});
+      else await navigator.share({files:[doc.file],title:doc.label});
+    }
+    if(action==='print'){
+      if(doc.native)await doc.plugin.printPdf({data:doc.data,title:doc.label});
+      else{
+        try{
+          if(!doc.frame?.isConnected)throw Error();
+          doc.frame.contentWindow.focus();doc.frame.contentWindow.print();
+        }catch{
+          const tab=window.open(doc.url,'_blank');
+          if(!tab)throw Error('Autorise l’ouverture du PDF dans ton navigateur.');
+          tab.opener=null;notice='Utilise la commande Imprimer du lecteur PDF.';
+        }
+      }
+    }
+  }catch(error){if(error.name!=='AbortError')notice=error.message||'Cette action a échoué.';}
+  finally{
+    doc.busy=false;
+    if(currentPdf===doc){$('#pdfPreviewStatus').textContent=notice;updatePreviewButtons(doc)}
+  }
+}
+$('#pdfSave').onclick=()=>previewAction('save');
+$('#pdfPrint').onclick=()=>previewAction('print');
+$('#pdfShare').onclick=()=>previewAction('share');
+
 function openClientReport(id){
   const select=$('#reportClient');const archived=new Set(state.deletedFarmIds);
   const farms=state.farms.filter(f=>!archived.has(f.id)||state.entries.some(e=>e.farmId===f.id));
@@ -1048,30 +1152,12 @@ function clientReportData(){
 function refreshClientReport(){
   const {entries}=clientReportData();
   $('#clientReportSummary').textContent=entries.length?`${displayHours(entries.reduce((h,e)=>h+hoursFor(e),0))} · ${displayKm(totalKm(entries))} · ${euro(totalRevenue(entries))}`:'Aucune heure enregistrée pour cette fiche ce mois-ci.';
-  $('#clientSavePdf').disabled=$('#clientPrint').disabled=!entries.length||pdfExportInProgress;
+  $('#clientPreviewPdf').disabled=!entries.length;
   $('#clientReportResult').hidden=true;
 }
 function reportNotice(message){const el=$('#clientReportResult');el.textContent=message;el.hidden=false}
-function browserPrintClient(entries,id,month){
-  const popup=window.open('','_blank');if(!popup)throw Error('Autorise la fenêtre d’impression dans ton navigateur.');
-  const farm=getFarm(id),rows=entries.map(e=>`<tr><td>${escapeHtml(formatDate(e.date,{day:'2-digit',month:'2-digit'}))}</td><td>${escapeHtml(formatSchedule(e))}</td><td>${Number(e.breakMinutes)||0}</td><td>${reportDuration(Math.round(hoursFor(e)*60))}</td><td>${displayKm(kilometresFor(e))}</td><td>${euro(appliedRate(e))}</td><td>${euro(amountCents(e)/100)}</td><td>${escapeHtml(e.notes||'')}</td></tr>`).join('');
-  const author=[state.profile.name,state.profile.company,state.profile.town].filter(Boolean).join(' · ');
-  popup.document.open();popup.document.write(`<!doctype html><html lang="fr"><meta charset="utf-8"><title>Relevé de ${escapeHtml(farm.name)}</title><style>@page{size:A4 portrait;margin:13mm}body{font:12px system-ui;color:#203e53}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:5px;border-bottom:1px solid #bbb;overflow-wrap:anywhere}tr{break-inside:avoid}thead{display:table-header-group}</style><h1>${escapeHtml(farm.name)}</h1><p>${pdfMonthLabel(month)} · Relevé d’heures</p>${author?`<p>${escapeHtml(author)}</p>`:''}<table><thead><tr>${['Jour','Horaires','Pause (min)','Heures (centièmes)','Km','Taux horaire','Montant','Notes'].map(t=>'<th>'+t+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table><p><b>Total du mois · ${reportDuration(reportMinutes(entries))} · ${displayKm(totalKm(entries))} · ${euro(totalRevenue(entries))}</b></p></html>`);popup.document.close();popup.focus();popup.print();
-}
-async function printClientReport(){
-  const {id,month,entries}=clientReportData();if(!entries.length)return;
-  try{
-    const cap=window.Capacitor;
-    if(cap?.isNativePlatform?.()){
-      const pdf=buildHoursPdf(entries,localDate(month+'-01'),id);
-      const plugin=cap.Plugins?.LcmcPrint||cap.registerPlugin('LcmcPrint');
-      await plugin.printPdf({data:btoa(pdf),title:`${getFarm(id).name} - ${pdfMonthLabel(month)}`});
-    }else browserPrintClient(entries,id,month);
-  }catch(error){reportNotice('Impression impossible. '+error.message)}
-}
 $('#reportMonth').oninput=$('#reportClient').onchange=refreshClientReport;
-$('#clientReportForm').onsubmit=e=>{e.preventDefault();const {id,month}=clientReportData();exportHoursPdf(month,id)};
-$('#clientPrint').onclick=printClientReport;
+$('#clientReportForm').onsubmit=e=>{e.preventDefault();const {id,month}=clientReportData();openPdfPreview(month,id)};
 
 const pdfExportPanel=document.createElement('section');
 pdfExportPanel.className='pdf-export-settings';pdfExportPanel.setAttribute('aria-labelledby','pdfExportTitle');
@@ -1080,14 +1166,14 @@ pdfExportPanel.innerHTML=`<h2 id="pdfExportTitle">Exporter mes heures en PDF</h2
   <select id="pdfMonthSelect" aria-describedby="pdfMonthSummary pdfExportHint"></select>
   <p id="pdfMonthSummary" role="status" aria-live="polite"></p>
   <button id="profileClientReport" type="button" class="outline-button full" data-client-text="Relevé d’un client" data-employer-text="Relevé d’un employeur">Relevé d’un ${contactNoun()}</button>
-  <button id="pdfExportButton" type="button" class="primary-button full" data-export-pdf>Télécharger le PDF</button>
+  <button id="pdfExportButton" type="button" class="primary-button full" data-export-pdf>Aperçu du PDF</button>
   <p id="pdfExportHint">Une seule feuille A4 en portrait : horaires matin/après-midi, pauses, ${contactNoun()}s, notes et totaux heures/km.</p>`;
 $('#backupButton').insertAdjacentElement('beforebegin',pdfExportPanel);
 $('#pdfMonthSelect').addEventListener('change',renderPdfMonthPicker);
 $('#profileClientReport').onclick=()=>{const f=activeFarms()[0]||state.farms.find(f=>state.entries.some(e=>e.farmId===f.id));if(f)openClientReport(f.id);else toast(`Ajoute un ${contactNoun()} pour créer son relevé`)};
-$('#pdfExportButton').onclick=()=>exportHoursPdf($('#pdfMonthSelect').value);
+$('#pdfExportButton').onclick=()=>openPdfPreview($('#pdfMonthSelect').value);
 const calendarPdf=document.createElement('button');calendarPdf.className='outline-button compact';
-calendarPdf.textContent='PDF';calendarPdf.dataset.exportPdf='';calendarPdf.onclick=()=>exportHoursPdf(isoDate(activeMonth).slice(0,7));
+calendarPdf.textContent='PDF';calendarPdf.dataset.exportPdf='';calendarPdf.onclick=()=>openPdfPreview(isoDate(activeMonth).slice(0,7));
 $('#exportButton').insertAdjacentElement('beforebegin',calendarPdf);
 renderPdfMonthPicker();
 let versionLabel=$('#appVersion');

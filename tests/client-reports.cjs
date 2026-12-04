@@ -55,9 +55,29 @@ async function checkUi() {
     const merged=LcmcSyncCore.merge(clean,local,remote);expect(merged.data.profile.company==='Ferme Martin'&&merged.data.profile.town==='Les Touches','Le profil modifié sur deux appareils se fusionne par champ.');expect(!merged.conflicts.length&&merged.data.absenceReasons['2026-12-02']==='RTT'&&merged.data.absenceReasons['2026-12-03']==='Vacances','Fusion des absences incorrecte.');
     document.querySelector('.nav-button[data-view="farms"]').click();document.querySelector('[data-client-report="a"]').click();
     expect(select('reportMonth').value==='2026-12' && select('clientReportSummary').textContent.includes('63,5'),'Résumé du relevé incorrect.');
-    let saved='',printed='';window.Capacitor={isNativePlatform:()=>true,Plugins:{Filesystem:{checkPermissions:async()=>({publicStorage:'granted'}),writeFile:async({data})=>{saved=data},readFile:async()=>({data:saved})},LcmcPrint:{printPdf:async({data})=>{printed=data}}}};
-    select('clientReportForm').requestSubmit();for(let i=0;i<8;i++)await Promise.resolve();
-    await printClientReport();expect(saved&&printed===saved,'Impression et export PDF incohérents.');
+    let saved='',printed='',shared='',previewed='';
+    const pagesSeen=[];
+    const canvas=document.createElement('canvas');canvas.width=1;canvas.height=1;
+    const image=canvas.toDataURL('image/png').split(',')[1];
+    window.Capacitor={isNativePlatform:()=>true,Plugins:{
+      Filesystem:{checkPermissions:async()=>({publicStorage:'granted'}),writeFile:async({data})=>{saved=data},readFile:async()=>({data:saved})},
+      LcmcPrint:{
+        previewPage:async({data,page})=>{previewed=data;pagesSeen.push(page);return {pageCount:2,image}},
+        printPdf:async({data})=>{printed=data},sharePdf:async({data})=>{shared=data}
+      }
+    }};
+    const imageAdded=new Promise(resolve=>{
+      const observer=new MutationObserver(()=>{if(select('pdfPaper').querySelector('img')){observer.disconnect();resolve()}});
+      observer.observe(select('pdfPaper'),{childList:true});
+    });
+    select('clientReportForm').requestSubmit();await imageAdded;
+    expect(select('pdfPreview').open&&select('pdfPreviewScope').textContent.includes('Ferme A')&&!saved&&!printed&&!shared,'L’aperçu doit précéder les actions sur le relevé.');
+    select('pdfZoom').click();expect(select('pdfPaper').classList.contains('zoomed'),'Agrandissement indisponible.');
+    await select('pdfNextPage').onclick();await select('pdfPrevPage').onclick();
+    expect(pagesSeen.join(',')==='0,1,0'&&select('pdfPageNumber').textContent==='Page 1 sur 2','Défilement des pages incorrect.');
+    await select('pdfSave').onclick();await select('pdfPrint').onclick();await select('pdfShare').onclick();
+    expect(saved&&printed===previewed&&shared===previewed&&saved===previewed,'Le fichier doit être identique pour l’aperçu, le partage, la sauvegarde et l’impression.');
+    select('pdfPreview').close();
     const pdf=atob(saved),hex=t=>Array.from(t,c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
     expect(pdf.startsWith('%PDF-1.4')&&pdf.includes(hex('Ferme A'))&&pdf.includes(hex('63,50 EUR'))&&!pdf.includes(hex('Confidentiel B'))&&!pdf.includes(hex('Formation privée')),'Le relevé client est incomplet ou contient des données privées.');
     expect(pdf.includes(hex('Camille Martin'))&&pdf.includes(hex('Travaux Martin - Nort-sur-Erdre'))&&!pdf.includes(hex('Romain Rincé')),'Le relevé client doit utiliser le profil saisi.');
@@ -75,12 +95,13 @@ async function checkUi() {
       }
       if(id)expect(report.includes(hex('207,09 EUR')),'Le montant utilise toujours les minutes travaillées.');
     }
-    let markup='';const previousOpen=window.open;
-    try{
-      window.open=()=>({document:{open(){},write(value){markup+=value},close(){}},focus(){},print(){}});
-      browserPrintClient(shifts,'a','2026-12');
-    }finally{window.open=previousOpen}
-    expect(markup.includes('8 h 15 (8,25 h)')&&markup.includes(totalLabel),'Les deux formats doivent aussi figurer sur l’impression depuis le navigateur.');
+    window.Capacitor=undefined;
+    select('clientReportDialog').close();
+    select('homePdfButton').click();
+    expect(select('pdfPreview').open&&select('pdfPaper').querySelector('iframe').src.startsWith('blob:'),'L’accueil doit ouvrir l’aperçu du mois.');
+    const webPdf=await currentPdf.file.text();
+    expect(webPdf.includes(hex('Confidentiel B'))&&webPdf.includes(hex('4 h 00 (4,00 h)')),'L’aperçu mensuel du navigateur doit contenir tous les clients et les heures en centièmes.');
+    select('pdfPreview').close();
     const busyMonth=Array.from({length:95},(_,i)=>({...entry('many'+i,'a',day),notes:'Intervention '+i}));
     expect(!/\/Count 1\b/.test(buildHoursPdf(busyMonth,localDate(day),'a')),'Un long relevé client doit être paginé.');
     select('clientReportDialog').close();
