@@ -110,7 +110,7 @@ async function checkUi() {
     expect(!select('replacementMember').value&&!select('replacementAddress').value&&select('replacementOptions').hidden,'La feuille vierge contient des coordonnées d’une autre fiche.');
     select('replacementForm').requestSubmit();
     const blank=await currentPdf.file.text();
-    expect(blank.includes(hex('Février 2028'))&&blank.includes(hex('29'))&&!blank.includes(hex('30'))&&blank.includes('/Count 2')&&blank.includes(hex("Date et signature de l'exploitant")),'La feuille vierge doit suivre le calendrier et prévoir la signature.');
+    expect(blank.includes(hex('Février 2028'))&&blank.includes('<'+hex('29')+'> Tj')&&!blank.includes('<'+hex('30')+'> Tj')&&blank.includes('/Count 2')&&blank.includes(hex("Date et signature de l'exploitant")),'La feuille vierge doit suivre le calendrier et prévoir la signature.');
     select('pdfPreview').close();select('replacementDialog').close();
     expect(parseInt(getComputedStyle(document.querySelector('.stat-primary strong')).fontWeight,10)<=700,'Totaux encore trop gras sur le tableau de bord.');
 
