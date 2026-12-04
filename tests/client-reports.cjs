@@ -96,6 +96,24 @@ async function checkUi() {
       if(id)expect(report.includes(hex('207,09 EUR')),'Le montant utilise toujours les minutes travaillées.');
     }
     window.Capacitor=undefined;
+    select('clientReplacement').click();
+    expect(select('replacementDialog').open&&select('replacementFarm').value==='a'&&select('replacementAgent').value==='Camille Martin','La feuille de remplacement doit reprendre la fiche et le profil.');
+    select('replacementMember').value='Adhérent témoin';
+    select('replacementMode').value='split';select('replacementMode').dispatchEvent(new Event('change'));
+    select('replacementDetails').querySelector('input').value='30';select('replacementDetails').querySelector('input').dispatchEvent(new Event('input'));
+    select('replacementKm').checked=true;
+    select('replacementForm').requestSubmit();
+    const specimen=await currentPdf.file.text();
+    expect(currentPdf.name.startsWith('remplacement-')&&specimen.includes(hex('Adhérent témoin'))&&specimen.includes(hex('1,50'))&&specimen.includes(hex('0,50'))&&!specimen.includes(hex('Confidentiel B')),'La feuille doit isoler le client et respecter la répartition des heures.');
+    select('pdfPreview').close();select('replacementDialog').close();
+    openReplacement('2028-02');
+    expect(!select('replacementMember').value&&!select('replacementAddress').value&&select('replacementOptions').hidden,'La feuille vierge contient des coordonnées d’une autre fiche.');
+    select('replacementForm').requestSubmit();
+    const blank=await currentPdf.file.text();
+    expect(blank.includes(hex('Février 2028'))&&blank.includes(hex('29'))&&!blank.includes(hex('30'))&&blank.includes('/Count 2')&&blank.includes(hex("Date et signature de l'exploitant")),'La feuille vierge doit suivre le calendrier et prévoir la signature.');
+    select('pdfPreview').close();select('replacementDialog').close();
+    expect(parseInt(getComputedStyle(document.querySelector('.stat-primary strong')).fontWeight,10)<=700,'Totaux encore trop gras sur le tableau de bord.');
+
     select('clientReportDialog').close();
     select('homePdfButton').click();
     expect(select('pdfPreview').open&&select('pdfPaper').querySelector('iframe').src.startsWith('blob:'),'L’accueil doit ouvrir l’aperçu du mois.');

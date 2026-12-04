@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="LCMC-icon.png">
   <link rel="stylesheet" href="styles.css?v=20260920-2">
   <link rel="stylesheet" href="theme-v2.css?v=20261102-1">
-  <link rel="stylesheet" href="lcmc-ui.css?v=20261204-1">
+  <link rel="stylesheet" href="lcmc-ui.css?v=20261204-2">
 </head>
 <body>
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -151,7 +151,7 @@
           <label class="restore-label">Restaurer une sauvegarde <span>Choisir un fichier</span><input id="restoreInput" type="file" accept="application/json"></label>
           <button id="installButton" hidden>Installer l’application <b>›</b></button>
         </section>
-        <p class="privacy-note" id="appVersion">Version 03.12.2026 · Profil personnalisable</p>
+        <p class="privacy-note" id="appVersion">Version 04.12.2026 · Feuille de remplacement</p>
         <p class="privacy-note">Tes données restent enregistrées sur cet appareil et l’application fonctionne même sans réseau.</p>
       </section>
     </main>
@@ -244,7 +244,23 @@
     <label>Mois du relevé<input id="reportMonth" type="month" required></label>
     <p id="clientReportSummary" role="status"></p>
     <button id="clientPreviewPdf" class="primary-button full" type="submit">Aperçu du PDF</button>
+    <button id="clientReplacement" class="outline-button full" type="button">Feuille de remplacement</button>
     <p id="clientReportResult" role="status" hidden></p>
+  </form></dialog>
+  <dialog id="replacementDialog" aria-labelledby="replacementTitle"><form id="replacementForm">
+    <div class="dialog-head"><h2 id="replacementTitle">Feuille de remplacement</h2><button class="close-button" type="button" data-close-dialog="replacementDialog" aria-label="Fermer">×</button></div>
+    <label>Mois de la feuille<input id="replacementMonth" type="month" required></label>
+    <label>Reprendre les heures de<select id="replacementFarm"></select></label>
+    <label>Agent · nom et prénom<input id="replacementAgent" maxlength="80"></label>
+    <label>Adhérent · nom et prénom ou raison sociale<input id="replacementMember" maxlength="100"></label>
+    <label>Nom et adresse de l’exploitation<textarea id="replacementAddress" rows="2" maxlength="220"></textarea></label>
+    <div id="replacementOptions" hidden>
+      <label>Heures normales et majorées<select id="replacementMode"><option value="paper">Répartir sur papier</option><option value="normal">Toutes les heures sont normales</option><option value="split">Préciser les heures majorées</option></select></label>
+      <div id="replacementDetails"></div>
+      <label class="replacement-check"><input id="replacementKm" type="checkbox">Les kilomètres saisis correspondent aux trajets domicile / exploitation</label>
+    </div>
+    <p id="replacementStatus" role="status"></p>
+    <button class="primary-button full" type="submit">Aperçu de la feuille</button>
   </form></dialog>
   <dialog id="pdfPreview" aria-labelledby="pdfPreviewTitle" aria-describedby="pdfPreviewScope">
     <div class="pdf-preview-heading">
@@ -278,7 +294,7 @@
   </form></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="lcmc-system-bars.js?v=20261102-1"></script>
-  <script src="app.js?v=20261204-1"></script>
+  <script src="app.js?v=20261204-2"></script>
 </body>
 </html>
 
