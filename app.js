@@ -471,6 +471,60 @@ function navigate(view){
   else renderTab(view);
   scrollTo({top:0,behavior:'auto'});
 }
+// Navigation tactile dans l’ordre des onglets de la barre du bas.
+(() => {
+  const tabs=$$('.bottom-nav .nav-button');
+  const reserved='#homeClientSummary,.bottom-nav,dialog,input,select,textarea,label,a,[contenteditable]';
+  let swipe=null;
+  let suppressClickUntil=0;
+
+  document.addEventListener('pointerdown',event=>{
+    swipe=null;
+    suppressClickUntil=0;
+    if(event.pointerType!=='touch'||!event.isPrimary||event.button!==0||appInteraction.pointers.size!==1)return;
+    const target=event.target;
+    if(!(target instanceof Element)||!target.closest('.app-shell')||target.closest(reserved)||document.querySelector('dialog[open]'))return;
+    // Laisser les gestes système partir du bord de l’écran.
+    if(event.clientX<20||event.clientX>window.innerWidth-20)return;
+    swipe={id:event.pointerId,x:event.clientX,y:event.clientY,tab:$('.nav-button.active')};
+  },{passive:true});
+
+  document.addEventListener('pointermove',event=>{
+    if(swipe?.id!==event.pointerId)return;
+    const dx=Math.abs(event.clientX-swipe.x),dy=Math.abs(event.clientY-swipe.y);
+    if(dy>12&&dy>dx)swipe=null;
+  },{passive:true});
+
+  document.addEventListener('pointerup',event=>{
+    if(swipe?.id!==event.pointerId)return;
+    const {x,y,tab}=swipe;
+    swipe=null;
+    const dx=event.clientX-x;
+    if(Math.abs(dx)<52||Math.abs(dx)<1.5*Math.abs(event.clientY-y))return;
+    if(!tab.classList.contains('active')||document.querySelector('dialog[open]'))return;
+    // Le relâchement sur un bouton après un balayage ne doit pas l’activer.
+    suppressClickUntil=performance.now()+450;
+    const direction=dx<0?1:-1;
+    const next=tabs[tabs.indexOf(tab)+direction];
+    if(!next)return;
+    navigate(next.dataset.view);
+    if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&entryMotionPreference!=='off'){
+      $('.view.active').animate([{transform:'translateX('+direction*14+'px)'},{transform:'translateX(0)'}],{duration:140,easing:'ease-out'});
+    }
+  },{passive:true});
+
+  function cancelSwipe(){swipe=null;}
+  document.addEventListener('pointercancel',cancelSwipe,{passive:true});
+  document.addEventListener('visibilitychange',cancelSwipe);
+  window.addEventListener('blur',cancelSwipe);
+  document.addEventListener('click',event=>{
+    if(event.detail===0||performance.now()>=suppressClickUntil)return;
+    suppressClickUntil=0;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  },true);
+})();
+
 function lastReusableEntry(){
   const active=new Set(activeFarms().map(farm=>farm.id));
   const entries=state.entries.filter(entry=>active.has(entry.farmId));
@@ -1394,7 +1448,7 @@ calendarPdf.textContent='PDF';calendarPdf.dataset.exportPdf='';calendarPdf.oncli
 $('#exportButton').insertAdjacentElement('beforebegin',calendarPdf);
 let versionLabel=$('#appVersion');
 if(!versionLabel){versionLabel=document.createElement('p');versionLabel.className='privacy-note';$('#profileView').appendChild(versionLabel);}
-versionLabel.textContent='Version 05.12.2026 · Démarrage allégé';
+versionLabel.textContent='Version 05.12.2026 · Navigation par glissement';
 
 // Fusion a trois versions : base synchronisee, appareil, serveur.
 const LcmcSyncCore = (() => {

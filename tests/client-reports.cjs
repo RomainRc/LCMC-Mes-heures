@@ -12,11 +12,46 @@ async function checkUi() {
   try {
     expect(state.farms.length===0&&state.entries.length===0&&!state.profile.name&&!state.profile.company&&!state.profile.town,'Une installation neuve doit être vide.');
     expect(select('calendarGrid').childElementCount===0&&select('farmList').childElementCount===0&&select('pdfMonthSelect').options.length===0,'Les onglets masqués ne doivent pas être construits au démarrage.');
-    for(const view of ['calendar','farms','profile']){
-      document.querySelector('.nav-button[data-view="'+view+'"]').click();
+    const activeTab=()=>document.querySelector('.nav-button[aria-current="page"]').dataset.view;
+    const touch=(target,type,x,y,extra={})=>target.dispatchEvent(new PointerEvent(type,{
+      bubbles:true,pointerType:'touch',pointerId:8,isPrimary:true,button:0,clientX:x,clientY:y,...extra
+    }));
+    const sweep=(target,dx,dy=0)=>{
+      touch(target,'pointerdown',180,190);
+      touch(target,'pointermove',180+dx,190+dy);
+      touch(target,'pointerup',180+dx,190+dy);
+    };
+    const summary=select('homeView').querySelector('.monthly-summary');
+    sweep(summary,90);
+    sweep(summary,-20);
+    sweep(summary,-90,105);
+    touch(summary,'pointerdown',180,190);
+    touch(summary,'pointercancel',100,190);
+    touch(summary,'pointerup',100,190);
+    touch(summary,'pointerdown',180,190);
+    touch(summary,'pointerdown',170,195,{pointerId:9,isPrimary:false});
+    touch(summary,'pointerup',170,195,{pointerId:9,isPrimary:false});
+    touch(summary,'pointerup',90,190);
+    expect(activeTab()==='home','Un appui court, le bord de la liste, un défilement, un zoom ou un geste annulé ne doit pas changer de page.');
+    const addHours=select('homeView').querySelector('[data-open-entry]');
+    sweep(addHours,-90,7);
+    addHours.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:1}));
+    expect(activeTab()==='farms'&&!select('entryDialog').open&&!select('farmDialog').open,'Le glissement sur un bouton doit changer de page sans ouvrir de formulaire.');
+    sweep(select('farmsView'),-90);
+    expect(activeTab()==='calendar'&&select('calendarGrid').childElementCount===42,'Le glissement doit ouvrir le calendrier.');
+    sweep(select('calendarGrid').firstElementChild,-90);
+    expect(activeTab()==='profile'&&select('pdfMonthSelect').value,'Le glissement depuis une date doit ouvrir le profil.');
+    sweep(select('profileView'),-90);
+    sweep(select('rateInput'),90);
+    select('editProfile').click();
+    sweep(select('profileDialog'),90);
+    expect(activeTab()==='profile'&&select('profileDialog').open,'Le dernier onglet, les champs ou les fenêtres ne doivent pas déclencher un changement involontaire.');
+    select('profileDialog').close();
+    for(const tab of ['calendar','farms','home']){
+      sweep(document.querySelector('.view.active'),90,5);
+      expect(activeTab()===tab&&document.querySelector('.view.active').id===tab+'View','Le retour par glissement doit suivre la barre de navigation.');
     }
-    expect(select('calendarGrid').childElementCount===42&&select('farmList').childElementCount>0&&select('pdfMonthSelect').value,'Le premier accès à chaque onglet doit en charger le contenu.');
-    document.querySelector('.nav-button[data-view="home"]').click();
+    expect(select('farmList').childElementCount>0,'Le premier accès aux fiches doit charger leur contenu.');
     const idBefore=localStorage.getItem(STORE_KEY);
     expect(state.rate===0&&select('rateInput').value==='0','Une installation neuve doit démarrer à 0 €/h.');
     const switchTo = value => {select('contactType').value=value;select('contactType').dispatchEvent(new Event('change'));};
@@ -152,7 +187,7 @@ async function checkUi() {
     expect(select('homeClientDayHours').textContent==='2 h'&&select('homeClientDayRevenue').textContent===euro(50),'Le bilan du jour doit utiliser le tarif de la saisie.');
     expect(select('homeClientWeekHours').textContent==='4 h'&&select('homeClientWeekRevenue').textContent===euro(113.5),'Le total hebdomadaire doit cumuler les saisies de ce seul client.');
     const monthTotal=select('statRevenue').textContent;
-    swipe(-100,9);expect(named()==='Confidentiel B'&&select('homeClientDayHours').textContent==='0 h','Glissement vers le deuxième client ou remise à zéro du jour incorrect.');
+    swipe(-100,9);expect(activeTab()==='home'&&named()==='Confidentiel B'&&select('homeClientDayHours').textContent==='0 h','Glissement vers le deuxième client ou remise à zéro du jour incorrect.');
     swipe(-45,90);expect(named()==='Confidentiel B','Un défilement vertical ne doit pas changer de client.');
     renderAll();expect(named()==='Confidentiel B','Le rafraîchissement doit conserver le client choisi.');
     swipe(-100,3);expect(named()==='Ferme C'&&select('homeClientWeekRevenue').textContent===euro(80),'Glissement vers le troisième client incorrect.');
