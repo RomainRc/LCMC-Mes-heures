@@ -11,6 +11,12 @@ async function checkUi() {
   const select = id => document.getElementById(id);
   try {
     expect(state.farms.length===0&&state.entries.length===0&&!state.profile.name&&!state.profile.company&&!state.profile.town,'Une installation neuve doit être vide.');
+    expect(select('calendarGrid').childElementCount===0&&select('farmList').childElementCount===0&&select('pdfMonthSelect').options.length===0,'Les onglets masqués ne doivent pas être construits au démarrage.');
+    for(const view of ['calendar','farms','profile']){
+      document.querySelector('.nav-button[data-view="'+view+'"]').click();
+    }
+    expect(select('calendarGrid').childElementCount===42&&select('farmList').childElementCount>0&&select('pdfMonthSelect').value,'Le premier accès à chaque onglet doit en charger le contenu.');
+    document.querySelector('.nav-button[data-view="home"]').click();
     const idBefore=localStorage.getItem(STORE_KEY);
     expect(state.rate===0&&select('rateInput').value==='0','Une installation neuve doit démarrer à 0 €/h.');
     const switchTo = value => {select('contactType').value=value;select('contactType').dispatchEvent(new Event('change'));};

@@ -23,7 +23,7 @@
 body {
   background-color: var(--bg);
   /* La teinte paille de la photo se prolonge sous toutes les cartes. */
-  background-image: linear-gradient(180deg, rgba(229, 209, 163, .92) 0, rgba(239, 225, 191, .94) 440px, rgba(244, 235, 216, .96) 1000px), url("lcmc-earth.png");
+  background-image: linear-gradient(180deg, rgba(229, 209, 163, .92) 0, rgba(239, 225, 191, .94) 440px, rgba(244, 235, 216, .96) 1000px), url("earth-tile.webp");
   background-size: 100% 100%, 640px 640px;
   min-height: 100vh;
   min-height: 100dvh;

@@ -234,7 +234,10 @@ function formatDate(value,opts={weekday:'long',day:'numeric',month:'long'}){cons
 function decimalHours(s,e){if(!s||!e)return 0;const [sh,sm]=s.split(':').map(Number),[eh,em]=e.split(':').map(Number);return Math.max(0,(eh*60+em-sh*60-sm)/60)}
 function hoursFor(e){return Math.max(0,decimalHours(e.morningStart,e.morningEnd)+decimalHours(e.afternoonStart,e.afternoonEnd)-(Number(e.breakMinutes)||0)/60)}
 function displayHours(n){const h=Math.floor(n),m=Math.round((n-h)*60);return m?`${h} h ${String(m).padStart(2,'0')}`:`${h} h`}
-function monthEntries(){return state.entries.filter(e=>{const d=localDate(e.date);return d.getFullYear()===activeMonth.getFullYear()&&d.getMonth()===activeMonth.getMonth()})}
+function monthEntries(){
+  const prefix=isoDate(activeMonth).slice(0,7)+'-';
+  return state.entries.filter(entry=>entry.date.startsWith(prefix));
+}
 function getFarm(id){return state.farms.find(f=>f.id===id)||{name:'Fiche supprimée',town:'',color:'#698094'}}
 function euro(n){return currencyFormatter.format(n)}
 function renderStats(){
@@ -369,7 +372,6 @@ function renderFarms(){
   $$('[data-client-entry]').forEach(b=>b.onclick=()=>openEntry(isoDate(new Date()),null,null,b.dataset.clientEntry));
   $$('[data-client-report]').forEach(b=>b.onclick=()=>openClientReport(b.dataset.clientReport));
   $$('[data-delete-farm]').forEach(button=>button.onclick=()=>requestFarmDeletion(button.dataset.deleteFarm));
-  renderEntryFarmOptions($('#entryFarm').value,state.entries.find(entry=>entry.id===editingEntryId));
 }
 let pendingFarmDeletionId=null;
 function requestFarmDeletion(id){
@@ -437,8 +439,38 @@ function renderSelectedDay(){
   const add=$('#addSelectedDayHours');if(add)add.onclick=()=>openEntry(selectedDate);
   bindEditButtons();$$('[data-delete]').forEach(button=>button.onclick=()=>requestEntryDeletion([button.dataset.delete]));
 }
-function renderAll(){renderContactLabels();renderStats();renderHomeClients();renderProfile();renderRecent();renderFarms();renderCalendar();renderHomeDayOff();renderRepeatShortcut();$('#rateInput').value=state.rate;$('#todayLabel').textContent=capitalize(new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}));renderPdfMonthPicker();document.dispatchEvent(new Event('lcmc:state-rendered'))}
-function navigate(view){$$('.view').forEach(v=>v.classList.toggle('active',v.id===`${view}View`));$$('.nav-button').forEach(button=>{const active=button.dataset.view===view;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')});scrollTo({top:0,behavior:'auto'});if(view==='calendar')renderCalendar();else if(view==='home')renderHomeClients()}
+// Le calendrier, les fiches et le sélecteur PDF sont construits à l’ouverture de leur onglet.
+function renderTab(view){
+  if(view==='calendar')renderCalendar();
+  if(view==='farms')renderFarms();
+  if(view==='profile')renderPdfMonthPicker();
+}
+function renderAll(){
+  renderContactLabels();
+  renderStats();
+  renderHomeClients();
+  renderRecent();
+  renderHomeDayOff();
+  renderRepeatShortcut();
+  renderProfile();
+  $('#rateInput').value=state.rate;
+  $('#todayLabel').textContent=capitalize(new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}));
+  renderEntryFarmOptions($('#entryFarm').value,editingEntryId?state.entries.find(entry=>entry.id===editingEntryId):null);
+  renderTab($('.nav-button.active').dataset.view);
+  document.dispatchEvent(new Event('lcmc:state-rendered'));
+}
+function navigate(view){
+  $$('.view').forEach(section=>section.classList.toggle('active',section.id===view+'View'));
+  $$('.nav-button').forEach(button=>{
+    const active=button.dataset.view===view;
+    button.classList.toggle('active',active);
+    if(active)button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  });
+  if(view==='home')renderHomeClients();
+  else renderTab(view);
+  scrollTo({top:0,behavior:'auto'});
+}
 function lastReusableEntry(){
   const active=new Set(activeFarms().map(farm=>farm.id));
   const entries=state.entries.filter(entry=>active.has(entry.farmId));
@@ -1360,10 +1392,9 @@ $('#pdfExportButton').onclick=()=>openPdfPreview($('#pdfMonthSelect').value);
 const calendarPdf=document.createElement('button');calendarPdf.className='outline-button compact';
 calendarPdf.textContent='PDF';calendarPdf.dataset.exportPdf='';calendarPdf.onclick=()=>openPdfPreview(isoDate(activeMonth).slice(0,7));
 $('#exportButton').insertAdjacentElement('beforebegin',calendarPdf);
-renderPdfMonthPicker();
 let versionLabel=$('#appVersion');
 if(!versionLabel){versionLabel=document.createElement('p');versionLabel.className='privacy-note';$('#profileView').appendChild(versionLabel);}
-versionLabel.textContent='Version 04.12.2026 · Feuille de remplacement';
+versionLabel.textContent='Version 05.12.2026 · Démarrage allégé';
 
 // Fusion a trois versions : base synchronisee, appareil, serveur.
 const LcmcSyncCore = (() => {

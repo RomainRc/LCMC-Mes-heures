@@ -18,10 +18,10 @@ if (!fs.existsSync(path.join(__dirname, 'lcmc-system-bars.cjs'))) {
 const assets = [
   'lcmc-ui.css',
   'lcmc-system-bars.js',
-  'lcmc-logo.png',
   'LCMC-icon.png',
-  'lcmc-header.jpg',
-  'lcmc-earth.png',
+  'header-icon.webp',
+  'header-tractor.webp',
+  'earth-tile.webp',
   'lcmc-nunito.woff2',
   'OFL-Nunito.txt'
 ];
