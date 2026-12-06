@@ -43,6 +43,9 @@ jobs:
       - name: Tester les relevés clients et les absences
         run: node tests/client-reports.cjs
 
+      - name: Tester les horaires et la remise à zéro
+        run: node --test tests/entry-validation.test.cjs
+
       - name: Preparer les fichiers
         run: |
           mkdir -p www/assets
