@@ -8,7 +8,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'ut
 if (config.appId !== 'fr.lcmc.mesheures' || config.android?.adjustMarginsForEdgeToEdge !== 'disable') {
   throw new Error('Mise à jour incomplète : ajoute aussi capacitor.config.json depuis la nouvelle archive.');
 }
-if (!pkg.scripts?.['capacitor:sync:after']?.includes('node lcmc-system-bars.cjs')) {
+if (!pkg.scripts?.['capacitor:sync:after']?.includes('node lcmc-native.cjs') && !pkg.scripts?.['capacitor:sync:after']?.includes('node lcmc-system-bars.cjs')) {
   throw new Error('Mise à jour incomplète : ajoute aussi package.json pour activer la barre d’état Android.');
 }
 if (!fs.existsSync(path.join(__dirname, 'lcmc-system-bars.cjs'))) {

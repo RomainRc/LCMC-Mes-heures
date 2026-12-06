@@ -819,22 +819,32 @@ function showFileResult(message,failed=false){
   }
   status.style.color=failed?'#a63f3f':'#386221';status.textContent=message;
 }
+async function lcmcDocumentsAccess(filesystem){
+  // iOS Documents belongs to the app; Android keeps its existing permission flow.
+  if(window.Capacitor?.getPlatform?.()!=='android')return;
+  let permission=await filesystem.checkPermissions();
+  if(permission.publicStorage!=='granted')permission=await filesystem.requestPermissions();
+  if(permission.publicStorage!=='granted')throw new Error('L’accès aux documents a été refusé.');
+}
+function lcmcSavedDocument(name){
+  return window.Capacitor?.getPlatform?.()==='ios'
+    ?`Fichier enregistré et vérifié.\nFichiers → Sur mon iPhone / iPad → LCMC Mes heures → LCMC\n${name}`
+    :`Fichier enregistré et vérifié.\nMes fichiers → Stockage interne → Documents → LCMC\n${name}`;
+}
 async function download(content,name,type){
   try{
     const capacitor=window.Capacitor;
     if(capacitor?.isNativePlatform?.()){
       const filesystem=capacitor.Plugins?.Filesystem;
-      if(!filesystem)throw new Error('Le module de sauvegarde manque dans cet APK.');
-      let permission=await filesystem.checkPermissions();
-      if(permission.publicStorage!=='granted')permission=await filesystem.requestPermissions();
-      if(permission.publicStorage!=='granted')throw new Error('L’accès aux documents a été refusé.');
+      if(!filesystem)throw new Error('Le module de sauvegarde manque dans cette application.');
+      await lcmcDocumentsAccess(filesystem);
       const uniqueName=name.replace(/(\.[^.]+)$/,`-${Date.now()}$1`);
       const options={path:`LCMC/${uniqueName}`,directory:'DOCUMENTS',encoding:'utf8'};
       showFileResult('Enregistrement en cours…');
       await filesystem.writeFile({...options,data:content,recursive:true});
       const saved=await filesystem.readFile(options);
       if(saved.data!==content)throw new Error('Le contenu du fichier enregistré n’a pas pu être vérifié.');
-      showFileResult(`Fichier enregistré et vérifié.\nMes fichiers → Stockage interne → Documents → LCMC\n${uniqueName}`);
+      showFileResult(lcmcSavedDocument(uniqueName));
       toast('Fichier enregistré et vérifié');
       return true;
     }
@@ -1211,13 +1221,11 @@ async function savePreviewPdf(doc){
     document.body.appendChild(link);link.click();link.remove();return 'Téléchargement du PDF demandé.';
   }
   const fs=window.Capacitor.Plugins.Filesystem;
-  let permission=await fs.checkPermissions();
-  if(permission.publicStorage!=='granted')permission=await fs.requestPermissions();
-  if(permission.publicStorage!=='granted')throw Error('Accès aux documents refusé.');
+  await lcmcDocumentsAccess(fs);
   const options={path:'LCMC/'+doc.name,directory:'DOCUMENTS'};
   await fs.writeFile({...options,data:doc.data,recursive:true});
   if((await fs.readFile(options)).data!==doc.data)throw Error('Vérification du PDF impossible.');
-  return 'Enregistré dans Documents → LCMC sous '+doc.name;
+  return lcmcSavedDocument(doc.name);
 }
 async function previewAction(action){
   const doc=currentPdf;
@@ -1775,7 +1783,7 @@ function lcmcWidgetSnapshot(entries){
 
 (() => {
   const cap=window.Capacitor;
-  if(!cap?.isNativePlatform?.()||!cap.isPluginAvailable?.('LcmcWidget'))return;
+  if(!cap?.isNativePlatform?.()||cap.getPlatform?.()!=='android'||!cap.isPluginAvailable?.('LcmcWidget'))return;
   const widget=cap.Plugins?.LcmcWidget||cap.registerPlugin('LcmcWidget');
   const panel=document.createElement('section');panel.className='widget-settings';
   panel.setAttribute('aria-labelledby','widgetSettingsTitle');

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="17132" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="01J-lp-oVM">
+  <device id="retina4_7" orientation="portrait" appearance="light"/>
+  <dependencies><deployment identifier="iOS"/><plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="17105"/><capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/></dependencies>
+  <scenes><scene sceneID="EHf-IW-A2E"><objects>
+    <viewController id="01J-lp-oVM" sceneMemberID="viewController"><view key="view" contentMode="scaleToFill" id="lcmc-root">
+      <rect key="frame" x="0.0" y="0.0" width="375" height="667"/>
+      <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+      <subviews><imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" image="LcmcLogo" translatesAutoresizingMaskIntoConstraints="NO" id="lcmc-logo"><rect key="frame" x="139.5" y="285.5" width="96" height="96"/><constraints><constraint firstAttribute="width" constant="96" id="lcmc-width"/><constraint firstAttribute="height" constant="96" id="lcmc-height"/></constraints></imageView></subviews>
+      <viewLayoutGuide key="safeArea" id="lcmc-safe"/>
+      <color key="backgroundColor" red="0.953" green="0.918" blue="0.843" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+      <constraints><constraint firstItem="lcmc-logo" firstAttribute="centerX" secondItem="lcmc-root" secondAttribute="centerX" id="lcmc-center-x"/><constraint firstItem="lcmc-logo" firstAttribute="centerY" secondItem="lcmc-root" secondAttribute="centerY" id="lcmc-center-y"/></constraints>
+    </view></viewController>
+    <placeholder placeholderIdentifier="IBFirstResponder" id="iYj-Kq-Ea1" userLabel="First Responder" sceneMemberID="firstResponder"/>
+  </objects></scene></scenes>
+  <resources><image name="LcmcLogo" width="288" height="288"/></resources>
+</document>

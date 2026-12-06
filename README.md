@@ -1,6 +1,12 @@
 # LCMC · Mes heures
 
-Application Android de suivi des heures pour **Le Coup de Main du Coin – Erdre et Loire**.
+Application Android et projet iOS de suivi des heures pour **Le Coup de Main du Coin – Erdre et Loire**.
+
+## Version iPhone et iPad
+
+Le projet natif iOS conserve l’interface et les données de l’application. Le service PDF utilise PDFKit, le partage Apple et AirPrint. Les PDF et sauvegardes se retrouvent dans **Fichiers → Sur mon iPhone / iPad → LCMC Mes heures → LCMC**. Le widget reste une fonction Android.
+
+Voir [la préparation et le partage sur iPhone](IOS.md). La compilation de vérification ne produit pas un fichier installable sur un iPhone personnel : la signature Apple et la distribution restent à configurer avec le titulaire du compte. Aucun compte Apple, certificat ni abonnement n’est créé par les scripts.
 
 ## Fonctions
 

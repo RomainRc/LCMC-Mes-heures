@@ -1,0 +1,61 @@
+name: Vérifier l’application iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/ios-mes-heures]
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'lcmc-*.cjs'
+      - 'app.js'
+      - 'package*.json'
+      - 'tests/ios-platform.test.cjs'
+      - '.github/workflows/ios-build.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installer les dépendances verrouillées
+        run: npm ci
+      - name: Choisir un Xcode compatible avec les exigences Apple actuelles
+        run: |
+          set -euo pipefail
+          xcode_path=$(node -e 'const fs=require("fs");const list=fs.readdirSync("/Applications").filter(n=>/^Xcode_\d+(\.\d+)*\.app$/.test(n)&&Number(n.match(/\d+/)[0])>=26).sort((a,b)=>a.localeCompare(b,"en",{numeric:true}));if(!list.length)throw Error("Xcode 26 ou plus récent est nécessaire");process.stdout.write("/Applications/"+list.at(-1));')
+          sudo xcode-select --switch "$xcode_path/Contents/Developer"
+          xcodebuild -version
+      - name: Préparer et synchroniser le projet iPhone
+        run: npm run ios:sync
+      - name: Vérifier les sauvegardes iOS et la compatibilité Android
+        run: node --test tests/ios-platform.test.cjs
+      - name: Compiler l’app pour le simulateur iPhone et iPad
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios -resultBundlePath build/ios-build.xcresult CODE_SIGNING_ALLOWED=NO build | tee build/ios-build.log
+          ditto -c -k --sequesterRsrc --keepParent build/ios/Build/Products/Debug-iphonesimulator/App.app build/LCMC-Mes-Heures-iOS-simulateur.zip
+      - name: Conserver l’app de simulateur et le rapport de compilation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LCMC-Mes-Heures-iOS-verification
+          path: |
+            build/LCMC-Mes-Heures-iOS-simulateur.zip
+            build/ios-build.log
+            build/ios-build.xcresult
+          if-no-files-found: warn
+          retention-days: 7
