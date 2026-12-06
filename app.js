@@ -431,14 +431,13 @@ function renderCalendar(){
     const d=new Date(gridStart);d.setDate(gridStart.getDate()+i);
     const iso=isoDate(d),has=worked.has(iso),off=!has&&daysOff.has(iso),selected=iso===selectedDate;
     const label=capitalize(formatDate(iso,{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+', '+(has?'heures enregistrées':off?absenceLabel(iso):'à renseigner');
-    html+=`<button type="button" class="day ${d.getMonth()!==m?'other':''} ${iso===isoDate(new Date())?'today':''} ${has?'has-hours':''} ${off?'is-non-working':''} ${selected?'selected':''}" data-date="${iso}" aria-label="${escapeHtml(label)}" aria-pressed="${selected}"><span class="day-number">${d.getDate()}</span>${has?'<i aria-hidden="true"></i>':''}</button>`;
+    html+=`<button type="button" class="day ${d.getMonth()!==m?'other':''} ${iso===isoDate(new Date())?'today':''} ${has?'has-hours':''} ${off?'is-non-working':''} ${selected?'selected':''}" data-date="${iso}" aria-haspopup="dialog" aria-controls="dayDialog" aria-label="${escapeHtml(label)}" aria-pressed="${selected}"><span class="day-number">${d.getDate()}</span>${has?'<i aria-hidden="true"></i>':''}</button>`;
   }
   $('#calendarGrid').innerHTML=html;
   $$('.day').forEach(button=>button.onclick=()=>selectCalendarDay(button.dataset.date));
-  renderSelectedDay();
+  if($('#dayDialog').open)renderSelectedDay();
 }
 function selectCalendarDay(date){
-  if(selectedDate===date)return;
   selectedDate=date;
   $$('#calendarGrid .day').forEach(button=>{
     const selected=button.dataset.date===date;
@@ -446,21 +445,54 @@ function selectCalendarDay(date){
     button.setAttribute('aria-pressed',String(selected));
   });
   renderSelectedDay();
+  if(!$('#dayDialog').open)$('#dayDialog').showModal();
+}
+$('#dayDialog').addEventListener('close',()=>{
+  if($('#calendarView').classList.contains('active')&&!document.querySelector('dialog[open]')){
+    $('#calendarGrid .day.selected')?.focus({preventScroll:true});
+  }
+});
+function renderDayEntry(entry){
+  const name=escapeHtml(getFarm(entry.farmId).name);
+  const id=escapeHtml(entry.id);
+  return `<article class="day-detail-entry">
+    <div class="day-detail-heading"><strong>${name}</strong><b>${displayHours(hoursFor(entry))}</b></div>
+    <p>${escapeHtml(formatSchedule(entry))}</p>
+    <p>${entry.breakMinutes?`Pause : ${Number(entry.breakMinutes)} min · `:''}${displayKm(kilometresFor(entry))}</p>
+    ${entry.notes?`<p class="day-detail-notes">${escapeHtml(entry.notes)}</p>`:''}
+    <div class="day-detail-actions">
+      <button type="button" class="primary-button" data-day-edit="${id}" aria-label="Modifier la saisie · ${name}">Modifier la saisie</button>
+      <button type="button" class="text-button" data-day-delete="${id}" aria-label="Supprimer la saisie · ${name}">Supprimer</button>
+    </div>
+  </article>`;
 }
 function renderSelectedDay(){
-  const rows=state.entries.filter(entry=>entry.date===selectedDate),total=rows.reduce((sum,entry)=>sum+hoursFor(entry),0),off=isNonWorkingDay(selectedDate);
-  $('#selectedDay').innerHTML=`<h2>${capitalize(formatDate(selectedDate))}${rows.length?` · ${displayHours(total)}`:''}</h2>
-    <label class="day-off-toggle ${off?'is-checked':''} ${rows.length?'is-disabled':''}" for="nonWorkingDay">
-      <input id="nonWorkingDay" type="checkbox" aria-describedby="nonWorkingDayHelp" ${off?'checked':''} ${rows.length?'disabled':''}>
-      <span>${off?escapeHtml(absenceLabel(selectedDate)):'Journée non travaillée'}</span>
-    </label>
-    <button class="absence-edit" id="calendarAbsence" type="button">${off?'Modifier le motif ou la période':'Choisir une journée ou une semaine'}</button>
-    <p id="nonWorkingDayHelp" class="day-off-help">${rows.length?'Des heures sont enregistrées. Pour marquer ce jour non travaillé, supprime d’abord les saisies de cette date.':off?'C’est noté : ce jour est barré en rouge. Décoche la case pour le remettre à renseigner.':'Aucune heure enregistrée. Coche la case si tu n’as pas travaillé ce jour-là.'}</p>
-    ${rows.length?rows.map(entry=>`<div class="day-entry" data-entry-id="${escapeHtml(entry.id)}" tabindex="0" aria-describedby="selectedDayHint"><div><strong>${escapeHtml(getFarm(entry.farmId).name)}</strong><p>${formatSchedule(entry)} · ${displayKm(kilometresFor(entry))}${entry.notes?` · ${escapeHtml(entry.notes)}`:''}</p></div><div class="entry-actions"><button data-edit="${entry.id}">Modifier</button><button data-delete="${entry.id}" aria-label="Supprimer">Supprimer</button></div></div>`).join(''):'<button type="button" class="outline-button day-add-hours" id="addSelectedDayHours">+ Ajouter des heures ce jour</button>'}`;
+  const rows=state.entries.filter(entry=>entry.date===selectedDate);
+  const off=isNonWorkingDay(selectedDate);
+  $('#dayTitle').textContent=capitalize(formatDate(selectedDate,{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
+  const detail=$('#selectedDay');
+  detail.innerHTML=rows.length
+    ? `<p class="day-total">Total de la journée <strong>${displayHours(rows.reduce((sum,e)=>sum+hoursFor(e),0))}</strong></p>${rows.map(renderDayEntry).join('')}`
+    : `<p>${off?escapeHtml(absenceLabel(selectedDate)):'Aucune heure enregistrée.'}</p>
+       <button type="button" class="outline-button day-add-hours" id="addSelectedDayHours">Ajouter des heures ce jour</button>
+       <label class="day-off-toggle ${off?'is-checked':''}" for="nonWorkingDay">
+         <input id="nonWorkingDay" type="checkbox" ${off?'checked':''}><span>Journée non travaillée</span>
+       </label>`;
+  detail.insertAdjacentHTML('beforeend',`<button class="absence-edit" id="calendarAbsence" type="button">${off?'Modifier le motif ou la période':'Choisir une journée ou une semaine non travaillée'}</button>`);
   $('#calendarAbsence').onclick=()=>openAbsence(selectedDate);
-  $('#nonWorkingDay').onchange=event=>{if(event.target.checked){event.target.checked=false;openAbsence(selectedDate)}else setDayNonWorking(selectedDate,false)};
-  const add=$('#addSelectedDayHours');if(add)add.onclick=()=>openEntry(selectedDate);
-  bindEditButtons();$$('[data-delete]').forEach(button=>button.onclick=()=>requestEntryDeletion([button.dataset.delete]));
+  const dayOff=$('#nonWorkingDay');
+  if(dayOff)dayOff.onchange=()=>{
+    if(dayOff.checked){dayOff.checked=false;openAbsence(selectedDate)}
+    else setDayNonWorking(selectedDate,false);
+  };
+  const add=$('#addSelectedDayHours');
+  if(add)add.onclick=()=>openEntry(selectedDate);
+  detail.querySelectorAll('[data-day-edit]').forEach(button=>{
+    button.onclick=()=>openEntry(selectedDate,button.dataset.dayEdit);
+  });
+  detail.querySelectorAll('[data-day-delete]').forEach(button=>{
+    button.onclick=()=>requestEntryDeletion([button.dataset.dayDelete]);
+  });
 }
 // Le calendrier, les fiches et le sélecteur PDF sont construits à l’ouverture de leur onglet.
 function renderTab(view){
@@ -566,13 +598,13 @@ function repeatLastEntry(){
   const entry=lastReusableEntry();if(!entry){toast('Enregistre une première journée pour pouvoir la reprendre.');return;}
   const today=isoDate(new Date()),existing=state.entries.filter(item=>item.date===today&&item.farmId===entry.farmId);
   if(existing.length===1){openEntry(today,existing[0].id);toast('La saisie d’aujourd’hui est déjà enregistrée : elle a été ouverte.');return;}
-  if(existing.length>1){selectedDate=today;activeMonth=localDate(today);activeMonth.setDate(1);renderAll();navigate('calendar');toast('Plusieurs saisies existent aujourd’hui : choisis celle à modifier.');return;}
+  if(existing.length>1){selectedDate=today;activeMonth=localDate(today);activeMonth.setDate(1);renderAll();navigate('calendar');selectCalendarDay(today);toast('Plusieurs saisies existent aujourd’hui : choisis celle à modifier.');return;}
   openEntry(today,null,entry);
 }
 function openEntry(date=isoDate(new Date()),entryId=null,template=null,clientId=null){
-  if(document.querySelector('dialog[open]'))return;
+  if(document.querySelector('dialog[open]:not(#dayDialog)'))return;
   const entry=state.entries.find(item=>item.id===entryId),farms=activeFarms();
-  if(!entry&&!farms.length){navigate('farms');openFarmForm();toast(`Ajoute d’abord un ${contactNoun()}`);return;}
+  if(!entry&&!farms.length){if($('#dayDialog').open)$('#dayDialog').close();navigate('farms');openFarmForm();toast(`Ajoute d’abord un ${contactNoun()}`);return;}
   $('#entryForm').reset();clearEntryError();editingEntryId=null;entryForceNew=false;entryTemplateSourceId=null;
   $('#entryDate').value=entry?.date||date;$('#breakMinutes').value=0;
   if(template){entryForceNew=true;entryTemplateSourceId=template.id;renderEntryFarmOptions(template.farmId);fillEntryFields(template);renderEntryContext()}
@@ -664,7 +696,7 @@ $('#entryDialog').addEventListener('close',()=>{
 // Une confirmation précise les saisies concernées avant toute suppression.
 let pendingDeletionIds=[];
 function requestEntryDeletion(ids){
-  if(document.querySelector('dialog[open]'))return;
+  if(document.querySelector('dialog[open]:not(#dayDialog)'))return;
   const wanted=new Set(ids),entries=state.entries.filter(entry=>wanted.has(entry.id));
   if(!entries.length)return;
   pendingDeletionIds=entries.map(entry=>entry.id);
@@ -1538,7 +1570,7 @@ calendarPdf.textContent='PDF';calendarPdf.dataset.exportPdf='';calendarPdf.oncli
 $('#exportButton').insertAdjacentElement('beforebegin',calendarPdf);
 let versionLabel=$('#appVersion');
 if(!versionLabel){versionLabel=document.createElement('p');versionLabel.className='privacy-note';$('#profileView').appendChild(versionLabel);}
-versionLabel.textContent='Version 06.12.2026 · Horaires et remise à zéro';
+versionLabel.textContent='Version 06.12.2026 · Détail des journées';
 
 // Fusion a trois versions : base synchronisee, appareil, serveur.
 const LcmcSyncCore = (() => {

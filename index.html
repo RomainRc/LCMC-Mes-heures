@@ -10,7 +10,7 @@
   <link rel="icon" type="image/webp" href="header-icon.webp">
   <link rel="stylesheet" href="styles.css?v=20260920-2">
   <link rel="stylesheet" href="theme-v2.css?v=20261102-1">
-  <link rel="stylesheet" href="lcmc-ui.css?v=20261206-2">
+  <link rel="stylesheet" href="lcmc-ui.css?v=20261206-3">
 </head>
 <body>
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -118,8 +118,7 @@
           <span><i class="legend-day-off" aria-hidden="true"></i>Non travaillé</span>
           <span><i class="legend-empty" aria-hidden="true"></i>À renseigner</span>
         </div>
-        <p class="entry-gesture-hint" id="selectedDayHint">Touche une date pour la renseigner. Maintiens une journée travaillée pour la supprimer.</p>
-        <section class="card selected-day" id="selectedDay"></section>
+        <p class="entry-gesture-hint" id="selectedDayHint">Touche une date pour ouvrir le détail de la journée. Maintiens une journée travaillée pour la supprimer.</p>
       </section>
 
       <section class="view" id="profileView">
@@ -151,7 +150,7 @@
           <label class="restore-label">Restaurer une sauvegarde <span>Choisir un fichier</span><input id="restoreInput" type="file" accept="application/json"></label>
           <button id="installButton" hidden>Installer l’application <b>›</b></button>
         </section>
-        <p class="privacy-note" id="appVersion">Version 06.12.2026 · Horaires et remise à zéro</p>
+        <p class="privacy-note" id="appVersion">Version 06.12.2026 · Détail des journées</p>
         <p class="privacy-note">Tes données restent enregistrées sur cet appareil et l’application fonctionne même sans réseau.</p>
       </section>
     </main>
@@ -173,6 +172,16 @@
       <p class="day-off-help">Ces informations figurent sur tes relevés PDF. Tu peux laisser les champs vides.</p>
       <button class="primary-button full" type="submit">Enregistrer</button>
     </form>
+  </dialog>
+
+  <dialog id="dayDialog" aria-labelledby="dayTitle">
+    <div class="day-panel">
+      <div class="dialog-head">
+        <h2 id="dayTitle"></h2>
+        <button class="close-button" type="button" data-close-dialog="dayDialog" aria-label="Fermer">×</button>
+      </div>
+      <div id="selectedDay"></div>
+    </div>
   </dialog>
 
   <dialog id="entryDialog">
@@ -295,7 +304,7 @@
   </form></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="lcmc-system-bars.js?v=20261102-1"></script>
-  <script src="app.js?v=20261206-2"></script>
+  <script src="app.js?v=20261206-3"></script>
 </body>
 </html>
 
