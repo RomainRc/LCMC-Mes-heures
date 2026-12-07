@@ -248,7 +248,8 @@ dialog, #entryForm, .deletion-panel { font-family: "LCMC Round", ui-rounded, sys
 dialog input, dialog select, dialog textarea { font-weight: 525; }
 .dialog-head h2 { font-size: 22px; font-weight: 750; }
 .time-section, .calculation { border-radius: 15px; }
-#entryNewButton { min-height: 44px; margin: 0 0 12px; padding: 8px 0; }
+#entrySaveNext { min-height: 44px; margin-top: 10px; }
+.day-panel .day-add-hours { margin: 0 0 12px; }
 .entry-error { margin: 12px 0; padding: 12px; border: 1px solid #d59a92; border-radius: 12px; background: #fff1ee; color: #8b241a; font-size: 1rem; line-height: 1.4; font-weight: 750; }
 #entryForm [aria-invalid="true"] { border-color: #b33223; }
 .time-field { display: grid; align-content: start; gap: 6px; min-width: 0; }

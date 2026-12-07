@@ -13,7 +13,7 @@ const old={...valid,id:'old',hourlyRate:31.25,morningStart:'08:06',morningEnd:'1
 function form(draft,{editing=true,storageFails=false}={}){
   let submit;
   const saved=[],errors=[],messages=[];
-  const other={...valid,id:'other',farmId:'b'};
+  const other={...empty,id:'other',farmId:'b',afternoonStart:'18:00',afternoonEnd:'20:00'};
   const original={entries:[old,other],lastEntryId:'old',lastFarmId:'a',nonWorkingDays:[]};
   const context={
     state:structuredClone(original),editingEntryId:editing?'old':null,entryTemplateSourceId:null,entryDialogMotion:{closing:false},
@@ -21,7 +21,7 @@ function form(draft,{editing=true,storageFails=false}={}){
     $:()=>({addEventListener(name,fn){submit=fn;}}),readEntryDraft:()=>({...draft,kilometres:String(draft.kilometres??'')}),
     clearEntryError(){errors.length=0;},showEntryError(issue){errors.push(issue);},
     activeFarms:()=>[{id:'a'},{id:'b'}],validDayDate:date=>/^\d{4}-\d{2}-\d{2}$/.test(date),
-    contactNoun:()=> 'client',appliedRate:entry=>entry.hourlyRate,farmRate:()=>25,
+    getFarm:id=>({name:id==='b'?'Wilfried':'3horizons'}),contactNoun:()=> 'client',appliedRate:entry=>entry.hourlyRate,farmRate:()=>25,
     localDate:value=>new Date(value+'T00:00:00'),
     saveState(){if(storageFails)throw Error('QuotaExceeded');saved.push(structuredClone(context.state));},
     closeEntryDialog(){messages.push('closed');},toast(message){messages.push(message);}
@@ -90,4 +90,15 @@ test('Échec de stockage : la saisie précédente reste en mémoire et la fenêt
   const a=form(valid,{storageFails:true});const previous=JSON.stringify(a.context.state);a.submit();
   assert.equal(JSON.stringify(a.context.state),previous);assert.equal(a.saved.length,0);
   assert.deepEqual(a.messages,[]);assert.match(a.errors[0].message,/Enregistrement impossible/);
+});
+
+test('Un passage peut toucher la fin du précédent, mais ne peut pas recouvrir une autre intervention',()=>{
+  const existing={...empty,id:'saved',farmId:'b',morningStart:'10:00',morningEnd:'12:00'};
+  const a=form(valid);
+  const issue=(draft,id=null)=>a.context.entryOverlapIssue({...empty,...draft},[existing],id);
+  assert.equal(issue({morningStart:'08:00',morningEnd:'10:00'}),null);
+  assert.equal(issue({afternoonStart:'12:00',afternoonEnd:'13:00'}),null);
+  assert.match(issue({afternoonStart:'11:59',afternoonEnd:'13:00'}).message,/Wilfried.*10:00–12:00/);
+  assert.equal(issue(existing,'saved'),null);
+  assert.equal(issue({...existing,date:'2026-12-07'}),null);
 });

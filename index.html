@@ -10,7 +10,7 @@
   <link rel="icon" type="image/webp" href="header-icon.webp">
   <link rel="stylesheet" href="styles.css?v=20260920-2">
   <link rel="stylesheet" href="theme-v2.css?v=20261102-1">
-  <link rel="stylesheet" href="lcmc-ui.css?v=20261207-1">
+  <link rel="stylesheet" href="lcmc-ui.css?v=20261207-2">
 </head>
 <body>
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -150,7 +150,7 @@
           <label class="restore-label">Restaurer une sauvegarde <span>Choisir un fichier</span><input id="restoreInput" type="file" accept="application/json"></label>
           <button id="installButton" hidden>Installer l’application <b>›</b></button>
         </section>
-        <p class="privacy-note" id="appVersion">Version 07.12.2026 · Feuille de remplacement</p>
+        <p class="privacy-note" id="appVersion">Version 07.12.2026 · Plusieurs exploitations par jour</p>
         <p class="privacy-note">Tes données restent enregistrées sur cet appareil et l’application fonctionne même sans réseau.</p>
       </section>
     </main>
@@ -193,7 +193,7 @@
       <p id="deletedFarmNotice" class="deleted-farm-notice" hidden>Cette fiche a été retirée de ta liste. Tu peux encore corriger les heures déjà saisies.</p>
       <div class="resume-notice" id="resumeNotice" hidden>✓ Saisie chargée : tu peux corriger la fiche ou la date sans perdre tes horaires, tes kilomètres ni tes notes.</div>
       <p class="resume-notice" id="entryRepeatNotice" hidden>Horaires et kilomètres repris de la dernière saisie. Vérifie la date et les valeurs avant d’enregistrer.</p>
-      <button class="text-button" id="entryNewButton" type="button" hidden>Commencer une autre saisie</button>
+      <p class="resume-notice" id="entrySavedNotice" role="status" hidden></p>
       <p class="resume-notice" id="entryOtherNotice" hidden></p>
       <div class="time-section"><strong>Matin</strong><div class="time-grid"><div class="time-field"><label>Début<input id="morningStart" type="time"></label><button type="button" class="time-clear" data-clear-time="morningStart" aria-label="Effacer le début du matin">Effacer</button></div><div class="time-field"><label>Fin<input id="morningEnd" type="time"></label><button type="button" class="time-clear" data-clear-time="morningEnd" aria-label="Effacer la fin du matin">Effacer</button></div></div></div>
       <div class="time-section"><strong>Après-midi</strong><div class="time-grid"><div class="time-field"><label>Début<input id="afternoonStart" type="time"></label><button type="button" class="time-clear" data-clear-time="afternoonStart" aria-label="Effacer le début de l’après-midi">Effacer</button></div><div class="time-field"><label>Fin<input id="afternoonEnd" type="time"></label><button type="button" class="time-clear" data-clear-time="afternoonEnd" aria-label="Effacer la fin de l’après-midi">Effacer</button></div></div></div>
@@ -201,7 +201,8 @@
       <label>Notes<textarea id="entryNotes" rows="3" placeholder="Travaux réalisés, matériel…"></textarea></label>
       <div class="calculation">Total calculé <strong id="entryTotal">0 h</strong></div>
       <p id="entryError" class="entry-error" role="alert" tabindex="-1" hidden></p>
-      <button class="primary-button full" id="entrySubmit" value="default" type="submit">Enregistrer la journée</button>
+      <button class="primary-button full" id="entrySubmit" value="default" type="submit">Enregistrer le créneau</button>
+      <button class="outline-button full" id="entrySaveNext" type="submit">Enregistrer et ajouter un créneau</button>
     </form>
   </dialog>
 
@@ -304,7 +305,7 @@
   </form></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="lcmc-system-bars.js?v=20261102-1"></script>
-  <script src="app.js?v=20261207-1"></script>
+  <script src="app.js?v=20261207-2"></script>
 </body>
 </html>
 

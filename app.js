@@ -4,7 +4,7 @@ const shortMonths=['janv.','févr.','mars','avr.','mai','juin','juil.','août','
 const dateFormatters=new Map();
 const currencyFormatter=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',minimumFractionDigits:0,maximumFractionDigits:2});
 const defaultState={defaultRateVersion:1,rate:0,contactType:'client',profile:normaliseProfile(),farms:[],entries:[],nonWorkingDays:[],absenceReasons:{},absenceOptions:[],deletedFarmIds:[],lastFarmId:'',lastEntryId:''};
-let state=loadState();let activeMonth=new Date();activeMonth.setDate(1);let selectedDate=isoDate(new Date());let installPrompt;let editingEntryId=null;let entryForceNew=false;let entryTemplateSourceId=null;
+let state=loadState();let activeMonth=new Date();activeMonth.setDate(1);let selectedDate=isoDate(new Date());let installPrompt;let editingEntryId=null;let entryTemplateSourceId=null;
 const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s)];
 // Une réponse réseau ne doit jamais reconstruire un bouton pendant un appui.
 const appInteraction={pointers:new Set(),quietUntil:0};
@@ -253,6 +253,22 @@ function entryTimeIssue(entry){
   if(pause>=total)return {message:'La pause doit être plus courte que le temps de travail saisi.',fields:['breakMinutes']};
   return null;
 }
+function entryOverlapIssue(draft,entries,editingId){
+  const periods=[['morningStart','morningEnd'],['afternoonStart','afternoonEnd']];
+  const sameDay=entries.filter(item=>item.date===draft.date&&item.id!==editingId);
+  for(const [start,end] of periods){
+    if(!draft[start]||!draft[end])continue;
+    for(const other of sameDay){
+      for(const [from,to] of periods){
+        if(other[from]&&other[to]&&other[from]<other[to]&&draft[start]<other[to]&&other[from]<draft[end]){
+          const farm=getFarm(other.farmId).name;
+          return {message:`Ce créneau chevauche la saisie de ${farm} (${other[from]}–${other[to]}).`,fields:[start,end]};
+        }
+      }
+    }
+  }
+  return null;
+}
 function isEmptyEntryDraft(entry){
   return ['morningStart','morningEnd','afternoonStart','afternoonEnd'].every(field=>!entry[field])&&Number(entry.breakMinutes??0)===0&&Number(entry.kilometres??0)===0&&!String(entry.notes||'').trim();
 }
@@ -452,6 +468,10 @@ $('#dayDialog').addEventListener('close',()=>{
     $('#calendarGrid .day.selected')?.focus({preventScroll:true});
   }
 });
+function compareEntryStarts(a,b){
+  const first=entry=>entry.morningStart||entry.afternoonStart||'';
+  return first(a).localeCompare(first(b))||getFarm(a.farmId).name.localeCompare(getFarm(b.farmId).name);
+}
 function renderDayEntry(entry){
   const name=escapeHtml(getFarm(entry.farmId).name);
   const id=escapeHtml(entry.id);
@@ -467,14 +487,15 @@ function renderDayEntry(entry){
   </article>`;
 }
 function renderSelectedDay(){
-  const rows=state.entries.filter(entry=>entry.date===selectedDate);
+  const rows=state.entries.filter(entry=>entry.date===selectedDate).sort(compareEntryStarts);
   const off=isNonWorkingDay(selectedDate);
   $('#dayTitle').textContent=capitalize(formatDate(selectedDate,{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
   const detail=$('#selectedDay');
+  const addButton='<button type="button" class="outline-button day-add-hours" id="addSelectedDayHours">Ajouter un créneau</button>';
   detail.innerHTML=rows.length
-    ? `<p class="day-total">Total de la journée <strong>${displayHours(rows.reduce((sum,e)=>sum+hoursFor(e),0))}</strong></p>${rows.map(renderDayEntry).join('')}`
+    ? `<p class="day-total">Total de la journée <strong>${displayHours(rows.reduce((sum,e)=>sum+hoursFor(e),0))}</strong></p>${addButton}${rows.map(renderDayEntry).join('')}`
     : `<p>${off?escapeHtml(absenceLabel(selectedDate)):'Aucune heure enregistrée.'}</p>
-       <button type="button" class="outline-button day-add-hours" id="addSelectedDayHours">Ajouter des heures ce jour</button>
+       ${addButton}
        <label class="day-off-toggle ${off?'is-checked':''}" for="nonWorkingDay">
          <input id="nonWorkingDay" type="checkbox" ${off?'checked':''}><span>Journée non travaillée</span>
        </label>`;
@@ -484,7 +505,7 @@ function renderSelectedDay(){
     else setDayNonWorking(selectedDate,false);
   };
   const add=$('#addSelectedDayHours');
-  if(add)add.onclick=()=>openEntry(selectedDate);
+  if(add)add.onclick=()=>openEntry(selectedDate,null,null,rows.length?'':preferredEntryFarmId());
   detail.querySelectorAll('[data-day-edit]').forEach(button=>{
     button.onclick=()=>openEntry(selectedDate,button.dataset.dayEdit);
   });
@@ -603,11 +624,12 @@ function openEntry(date=isoDate(new Date()),entryId=null,template=null,clientId=
   if(document.querySelector('dialog[open]:not(#dayDialog)'))return;
   const entry=state.entries.find(item=>item.id===entryId),farms=activeFarms();
   if(!entry&&!farms.length){if($('#dayDialog').open)$('#dayDialog').close();navigate('farms');openFarmForm();toast(`Ajoute d’abord un ${contactNoun()}`);return;}
-  $('#entryForm').reset();clearEntryError();editingEntryId=null;entryForceNew=false;entryTemplateSourceId=null;
+  $('#entryForm').reset();clearEntryError();editingEntryId=null;entryTemplateSourceId=null;
+  $('#entrySavedNotice').hidden=true;
   $('#entryDate').value=entry?.date||date;$('#breakMinutes').value=0;
-  if(template){entryForceNew=true;entryTemplateSourceId=template.id;renderEntryFarmOptions(template.farmId);fillEntryFields(template);renderEntryContext()}
+  if(template){entryTemplateSourceId=template.id;renderEntryFarmOptions(template.farmId);fillEntryFields(template);renderEntryContext()}
   else if(entry){renderEntryFarmOptions(entry.farmId,entry);loadEntry(entry)}
-  else{renderEntryFarmOptions(clientId||preferredEntryFarmId());loadMatchingEntry()}
+  else{renderEntryFarmOptions(clientId??preferredEntryFarmId());renderEntryContext()}
   updateEntryTotal();showEntryDialog();
 }
 // Animation du panneau intérieur : compatible avec les dialogues des WebView.
@@ -790,37 +812,32 @@ document.addEventListener('keydown',event=>{
   requestEntryDeletion(idsForEntryTarget(target));
 });
 
-function entryDraftHasContent(){
-  return ['morningStart','morningEnd','afternoonStart','afternoonEnd','entryNotes','entryKilometres'].some(id=>$(`#${id}`).value.trim()!=='')||Number($('#breakMinutes').value)!==0;
-}
 function renderEntryContext(){
   const entry=state.entries.find(item=>item.id===editingEntryId);
   renderEntryFarmOptions($('#entryFarm').value,entry);
-  $('#entryMode').textContent=entry?'Continuer ma journée':'Nouvelle journée';
+  $('#entryMode').textContent=entry?'Modifier une intervention':'Nouvelle intervention';
   $('#resumeNotice').hidden=!entry;
   $('#entryRepeatNotice').hidden=!entryTemplateSourceId;
-  $('#entryNewButton').hidden=!entry;
-  $('#entrySubmit').textContent=entry?'Mettre à jour la journée':'Enregistrer la journée';
   const others=state.entries.filter(item=>item.id!==editingEntryId&&item.date===$('#entryDate').value&&item.farmId===$('#entryFarm').value);
   $('#entryOtherNotice').hidden=!others.length;
   $('#entryOtherNotice').textContent=others.length>1?'D’autres saisies existent pour cette fiche à cette date. Elles seront conservées séparément.':'Une autre saisie existe pour cette fiche à cette date. Elle sera conservée séparément.';
 }
 function fillEntryFields(entry){$('#morningStart').value=entry.morningStart||'';$('#morningEnd').value=entry.morningEnd||'';$('#afternoonStart').value=entry.afternoonStart||'';$('#afternoonEnd').value=entry.afternoonEnd||'';$('#breakMinutes').value=entry.breakMinutes||0;$('#entryNotes').value=entry.notes||'';$('#entryKilometres').value=entry.kilometres==null?'':kilometresFor(entry)}
 function loadEntry(entry){editingEntryId=entry.id;fillEntryFields(entry);renderEntryContext()}
-function loadMatchingEntry(){
-  // Un changement de client ou de date corrige la saisie affichée, sans vider ses champs ni changer son identifiant.
-  if(!editingEntryId&&!entryForceNew&&!entryDraftHasContent()){
-    const matches=state.entries.filter(entry=>entry.date===$('#entryDate').value&&entry.farmId===$('#entryFarm').value);
-    if(matches.length===1)loadEntry(matches[0]);
-  }
-  renderEntryContext();updateEntryTotal();
-}
-function startAnotherEntry(){
-  const date=$('#entryDate').value,selectedId=$('#entryFarm').value;
-  $('#entryForm').reset();clearEntryError();editingEntryId=null;entryForceNew=true;entryTemplateSourceId=null;
-  $('#entryDate').value=date;$('#breakMinutes').value=0;
-  renderEntryFarmOptions(activeFarms().some(farm=>farm.id===selectedId)?selectedId:preferredEntryFarmId());
-  renderEntryContext();updateEntryTotal();$('#entryFarm').focus();
+function startNextEntry(saved){
+  $('#entryForm').reset();
+  editingEntryId=null;
+  entryTemplateSourceId=null;
+  $('#entryDate').value=saved.date;
+  $('#breakMinutes').value=0;
+  renderEntryFarmOptions('');
+  renderEntryContext();
+  updateEntryTotal();
+  const notice=$('#entrySavedNotice');
+  notice.textContent=getFarm(saved.farmId).name+' · '+formatSchedule(saved)+' enregistré.';
+  notice.hidden=false;
+  $('#entryForm').scrollTop=0;
+  $('#entryFarm').focus({preventScroll:true});
 }
 function bindEditButtons(){$$('[data-edit]').forEach(b=>b.onclick=()=>openEntry(state.entries.find(e=>e.id===b.dataset.edit)?.date||isoDate(new Date()),b.dataset.edit))}
 function readEntryDraft(){
@@ -839,11 +856,12 @@ function showEntryError(issue){
 function updateEntryTotal(){
   $('#entryNonWorkingNotice').hidden=!isNonWorkingDay($('#entryDate').value);
   const temp=readEntryDraft(),hasTime=['morningStart','morningEnd','afternoonStart','afternoonEnd'].some(field=>!!temp[field]);
-  const invalid=hasTime&&!!entryTimeIssue(temp);
+  const invalid=hasTime&&!!(entryTimeIssue(temp)||entryOverlapIssue(temp,state.entries,editingEntryId));
   $('#entryTotal').textContent=invalid?'À corriger':displayHours(hoursFor(temp));
   $$('[data-clear-time]').forEach(button=>{button.disabled=!$('#'+button.dataset.clearTime).value});
-  if(editingEntryId)$('#entrySubmit').textContent=isEmptyEntryDraft(temp)?'Remettre cette saisie à zéro':'Mettre à jour la journée';
-  else $('#entrySubmit').textContent=temp.morningStart&&temp.morningEnd&&!temp.afternoonStart&&!temp.afternoonEnd?'Enregistrer la matinée':'Enregistrer la journée';
+  const resetting=editingEntryId&&isEmptyEntryDraft(temp);
+  $('#entrySaveNext').hidden=!!resetting||!activeFarms().length;
+  $('#entrySubmit').textContent=resetting?'Remettre cette saisie à zéro':editingEntryId?'Mettre à jour la saisie':'Enregistrer le créneau';
 }
 function changeMonth(delta){activeMonth=new Date(activeMonth.getFullYear(),activeMonth.getMonth()+delta,1);selectedDate=isoDate(activeMonth);renderAll()}
 function escapeHtml(v=''){return String(v).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
@@ -869,8 +887,9 @@ $('#entryForm').addEventListener('invalid',event=>{
   event.preventDefault();
   showEntryError({message:event.target.validationMessage||'Vérifie ce champ avant d’enregistrer.',fields:[event.target.id]});
 },true);
-$('#entryDate').addEventListener('change',loadMatchingEntry);$('#entryFarm').addEventListener('change',loadMatchingEntry);
-$('#entryNewButton').addEventListener('click',startAnotherEntry);
+for(const field of ['entryDate','entryFarm']){
+  $('#'+field).addEventListener('change',()=>{clearEntryError();renderEntryContext();updateEntryTotal()});
+}
 $('#entryForm').addEventListener('submit',event=>{
   event.preventDefault();
   if(entryDialogMotion.closing)return;
@@ -888,7 +907,7 @@ $('#entryForm').addEventListener('submit',event=>{
   // An existing, fully emptied intervention is reset; other entries on the date stay intact.
   const resetting=!!previous&&isEmptyEntryDraft(entry);
   if(!resetting){
-    const issue=entryTimeIssue(entry);
+    const issue=entryTimeIssue(entry)||entryOverlapIssue(entry,state.entries,editingEntryId);
     if(issue){
       if(previous&&!entry.morningStart&&!entry.morningEnd&&!entry.afternoonStart&&!entry.afternoonEnd&&(entry.kilometres||entry.notes)){
         issue.message='Complète un horaire pour conserver les kilomètres ou les notes. Pour tout remettre à zéro, vide aussi ces champs.';
@@ -907,6 +926,7 @@ $('#entryForm').addEventListener('submit',event=>{
     state=before;selectedDate=beforeSelected;activeMonth=beforeMonth;
     showEntryError({message:'Enregistrement impossible sur cet appareil. Tes modifications restent dans cette fenêtre : réessaie ou fais une sauvegarde.',fields:[]});return;
   }
+  if(!resetting&&event.submitter?.id==='entrySaveNext'){startNextEntry(entry);return}
   editingEntryId=null;entryTemplateSourceId=null;
   closeEntryDialog();
   toast(resetting?'Saisie remise à zéro':index>=0?'Journée mise à jour':'Horaires enregistrés');
@@ -972,7 +992,7 @@ async function download(content,name,type){
 function updateNetwork(){const el=$('#networkStatus'),online=navigator.onLine,badge=$('#networkBadge');el.textContent=online?'En ligne':'Hors ligne — saisies conservées';el.classList.toggle('online',online);badge.classList.toggle('is-offline',!online);if(!online)badge.classList.remove('is-synced');badge.title=online?'Connexion et synchronisation des appareils':'Hors ligne — tes saisies restent sur cet appareil'}window.addEventListener('online',updateNetwork);window.addEventListener('offline',updateNetwork);updateNetwork();
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('#installButton').hidden=false});$('#installButton').onclick=async()=>{if(installPrompt){installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$('#installButton').hidden=true}};
 if('serviceWorker'in navigator&&!window.Capacitor?.isNativePlatform?.())window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js'));
-if(document.modelContext?.registerTool){document.modelContext.registerTool({name:'add_work_entry',title:'Ajouter une journée de travail',description:'Enregistre des horaires de travail dans l’application LCMC.',inputSchema:{type:'object',properties:{date:{type:'string'},farmId:{type:'string'},morningStart:{type:'string'},morningEnd:{type:'string'},afternoonStart:{type:'string'},afternoonEnd:{type:'string'},breakMinutes:{type:'number'},notes:{type:'string'}},required:['date','farmId'],additionalProperties:false},annotations:{readOnlyHint:false,untrustedContentHint:false},execute(input){const e={id:crypto.randomUUID(),morningStart:'',morningEnd:'',afternoonStart:'',afternoonEnd:'',breakMinutes:0,notes:'',...input};if(!activeFarms().some(f=>f.id===e.farmId)||hoursFor(e)<=0)throw new Error('Exploitation ou horaires invalides');state.entries.push(e);state.lastFarmId=e.farmId;state.lastEntryId=e.id;saveState();return{id:e.id,totalHours:hoursFor(e)}}}).catch?.(()=>{})}
+if(document.modelContext?.registerTool){document.modelContext.registerTool({name:'add_work_entry',title:'Ajouter une journée de travail',description:'Enregistre des horaires de travail dans l’application LCMC.',inputSchema:{type:'object',properties:{date:{type:'string'},farmId:{type:'string'},morningStart:{type:'string'},morningEnd:{type:'string'},afternoonStart:{type:'string'},afternoonEnd:{type:'string'},breakMinutes:{type:'number'},notes:{type:'string'}},required:['date','farmId'],additionalProperties:false},annotations:{readOnlyHint:false,untrustedContentHint:false},execute(input){const e={id:crypto.randomUUID(),morningStart:'',morningEnd:'',afternoonStart:'',afternoonEnd:'',breakMinutes:0,notes:'',...input};if(!validDayDate(e.date)||!activeFarms().some(f=>f.id===e.farmId))throw new Error('Date ou exploitation invalide');const issue=entryTimeIssue(e)||entryOverlapIssue(e,state.entries,null);if(issue)throw new Error(issue.message);state.entries.push(e);state.lastFarmId=e.farmId;state.lastEntryId=e.id;saveState();return{id:e.id,totalHours:hoursFor(e)}}}).catch?.(()=>{})}
 renderAll();
 
 function reportMinutes(entries){
@@ -1078,7 +1098,7 @@ function buildHoursPdf(entries, monthDate=activeMonth, clientId=null) {
   const records=[];
   for(const day of days){
     if(clientId&&!day.entries.length)continue;
-    day.entries.sort((a,b)=>(a.morningStart||a.afternoonStart||'').localeCompare(b.morningStart||b.afternoonStart||'')||getFarm(a.farmId).name.localeCompare(getFarm(b.farmId).name));
+    day.entries.sort(compareEntryStarts);
     const off=!day.entries.length&&isNonWorkingDay(day.date);
     for(const entry of day.entries.length?day.entries:[null]){
       const rateLine=entry&&clientId?`${appliedRate(entry).toLocaleString('fr-FR')} EUR/h · ${(amountCents(entry)/100).toLocaleString('fr-FR',{minimumFractionDigits:2})} EUR`:null;
@@ -1574,7 +1594,7 @@ calendarPdf.textContent='PDF';calendarPdf.dataset.exportPdf='';calendarPdf.oncli
 $('#exportButton').insertAdjacentElement('beforebegin',calendarPdf);
 let versionLabel=$('#appVersion');
 if(!versionLabel){versionLabel=document.createElement('p');versionLabel.className='privacy-note';$('#profileView').appendChild(versionLabel);}
-versionLabel.textContent='Version 07.12.2026 · Feuille de remplacement';
+versionLabel.textContent='Version 07.12.2026 · Plusieurs exploitations par jour';
 
 // Fusion a trois versions : base synchronisee, appareil, serveur.
 const LcmcSyncCore = (() => {

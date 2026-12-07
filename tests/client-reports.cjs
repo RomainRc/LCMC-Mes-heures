@@ -76,7 +76,7 @@ async function checkUi() {
     if(idBefore===null)localStorage.removeItem(STORE_KEY);else localStorage.setItem(STORE_KEY,idBefore);
     const entry = (id, farmId, date) => ({id,farmId,date,morningStart:'08:00',morningEnd:'10:00',kilometres:12,notes:'',breakMinutes:0});
     const day = '2026-12-01';
-    state = {...structuredClone(defaultState), rate:25, farms:[{id:'a',name:'Ferme A',town:'',color:'#28755b'},{id:'b',name:'Confidentiel B',town:'',color:'#28755b'}],entries:[entry('ea','a',day),entry('eb','b',day)],absenceReasons:{},absenceOptions:[]};
+    state = {...structuredClone(defaultState), rate:25, farms:[{id:'a',name:'Ferme A',town:'',color:'#28755b'},{id:'b',name:'Confidentiel B',town:'',color:'#28755b'}],entries:[entry('ea','a',day),{...entry('eb','b',day),morningStart:'10:00',morningEnd:'12:00'}],absenceReasons:{},absenceOptions:[]};
     state.profile=editedProfile;
     activeMonth = localDate(day);saveState();
     document.querySelector('.nav-button[data-view="farms"]').click();
@@ -93,12 +93,12 @@ async function checkUi() {
     expect(select('dayDialog').open,'Toucher la même date doit rouvrir le détail.');
     select('dayDialog').querySelector('[data-day-edit="eb"]').click();
     expect(select('entryDialog').open&&select('entryFarm').value==='b'&&select('entryDate').value===day,'Le bouton doit ouvrir la saisie choisie.');
-    select('morningEnd').value='11:00';select('entryForm').requestSubmit();
+    select('morningEnd').value='13:00';select('entryForm').requestSubmit();
     await new Promise(resolve=>setTimeout(resolve,240));
     expect(!select('entryDialog').open&&select('dayDialog').open&&select('dayDialog').querySelector('.day-total strong').textContent==='5 h','Le détail doit afficher le nouveau total après correction.');
     expect(loadState().entries.length===2&&loadState().entries.find(e=>e.id==='ea').morningEnd==='10:00','La correction doit conserver l’autre intervention.');
     select('dayDialog').querySelector('[data-day-edit="eb"]').click();
-    select('morningEnd').value='10:00';select('entryForm').requestSubmit();
+    select('morningEnd').value='12:00';select('entryForm').requestSubmit();
     await new Promise(resolve=>setTimeout(resolve,240));
     select('dayDialog').querySelector('[data-close-dialog]').click();tapDate('2026-12-02');
     expect(select('dayDialog').open&&select('addSelectedDayHours')&&!select('dayDialog').querySelector('[data-day-edit]'),'Une journée vide propose une nouvelle saisie.');
@@ -108,6 +108,32 @@ async function checkUi() {
     expect(select('dayDialog').open&&select('nonWorkingDay').checked,'La journée doit afficher son nouveau statut.');
     select('dayDialog').close();
     openAbsence('2026-12-02');expect([...select('absenceReason').options].some(o=>o.value==='Formation privée'),'Motif personnalisé manquant.');select('absenceDialog').close();
+    // Deux journées multi-exploitations, dont un retour à la première ferme.
+    const beforeMulti=structuredClone(state);
+    state.farms.push({id:'c',name:'Damien',town:'',color:'#28755b'});
+    async function checkMultiDay(date,visits,expectedTotal){
+      tapDate(date);select('addSelectedDayHours').click();
+      visits.forEach(([farm,period,start,end],i)=>{
+        select('entryFarm').value=farm;select('entryFarm').dispatchEvent(new Event('change'));
+        expect(!editingEntryId&&select('entryDate').value===date&&!select('morningStart').value&&!select('afternoonStart').value,'Le créneau suivant doit être vide et garder la date.');
+        select(period+'Start').value=start;select(period+'End').value=end;
+        select('entryForm').requestSubmit(select(i===visits.length-1?'entrySubmit':'entrySaveNext'));
+        if(i<visits.length-1)expect(select('entryDialog').open&&select('entryFarm').value===''&&!select('entrySavedNotice').hidden,'La saisie doit être enregistrée avant de choisir la prochaine ferme.');
+      });
+      await new Promise(resolve=>setTimeout(resolve,240));
+      const saved=loadState().entries.filter(e=>e.date===date);
+      expect(saved.length===visits.length&&new Set(saved.map(e=>e.id)).size===visits.length,'Chaque passage doit avoir son propre identifiant.');
+      expect(saved.every((e,i)=>e.farmId===visits[i][0]&&e[visits[i][1]+'Start']===visits[i][2]&&e[visits[i][1]+'End']===visits[i][3]),'Les horaires doivent rester attribués à la bonne ferme.');
+      expect(select('dayDialog').querySelector('.day-total strong').textContent===expectedTotal,'Total incorrect pour une journée multi-exploitations.');
+      select('addSelectedDayHours').click();
+      select('entryFarm').value=visits[0][0];select('entryFarm').dispatchEvent(new Event('change'));
+      select('morningStart').value='09:00';select('morningEnd').value='10:00';select('entryForm').requestSubmit(select('entrySaveNext'));
+      expect(!select('entryError').hidden&&select('morningStart').value==='09:00'&&loadState().entries.length===state.entries.length&&state.entries.filter(e=>e.date===date).length===visits.length,'Un chevauchement doit conserver le brouillon et les passages enregistrés.');
+      select('entryDialog').close();select('dayDialog').close();
+    }
+    await checkMultiDay('2026-12-08',[['a','morning','08:00','12:30'],['b','afternoon','14:00','17:00']],'7 h 30');
+    await checkMultiDay('2026-12-09',[['a','morning','08:00','10:00'],['b','morning','10:00','12:00'],['a','afternoon','14:00','16:00'],['c','afternoon','16:00','17:00']],'7 h');
+    state=beforeMulti;saveState();
     const restored=loadState();expect(restored.entries.length===2 && restored.absenceOptions.includes('Formation privée'),'Sauvegarde locale incomplète.');
     const clean=LcmcSyncCore.clean(restored);expect(clean.farms[0].hourlyRate===31.75&&clean.entries[0].hourlyRate===31.75&&clean.absenceReasons['2026-11-30']==='Formation privée','Données omises de la synchronisation.');
     const local=structuredClone(clean),remote=structuredClone(clean);local.absenceReasons['2026-12-02']='RTT';remote.absenceReasons['2026-12-03']='Vacances';
