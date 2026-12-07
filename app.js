@@ -386,7 +386,7 @@ function renderHomeDay(){
   button.title='Choisir le motif d’une journée ou d’une semaine non travaillée';
   $('#todayLabel').textContent=capitalize(formatDate(today));
   $('#homeDayHours').textContent=displayHours(reportMinutes(entries)/60);
-  $('#homeAddLabel').textContent=activeFarms().length?'Ajouter un créneau':`Ajouter mon premier ${contactNoun()}`;
+  $('#homeAddLabel').textContent=activeFarms().length?'Ajouter mes heures':`Ajouter mon premier ${contactNoun()}`;
   const visits=[];
   for(const entry of entries){
     for(const period of ['morning','afternoon']){
@@ -545,7 +545,7 @@ function renderSelectedDay(){
   const off=isNonWorkingDay(selectedDate);
   $('#dayTitle').textContent=capitalize(formatDate(selectedDate,{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
   const detail=$('#selectedDay');
-  const addButton='<button type="button" class="outline-button day-add-hours" id="addSelectedDayHours">Ajouter un créneau</button>';
+  const addButton='<button type="button" class="outline-button day-add-hours" id="addSelectedDayHours">Ajouter mes heures</button>';
   detail.innerHTML=rows.length
     ? `<p class="day-total">Total de la journée <strong>${displayHours(rows.reduce((sum,e)=>sum+hoursFor(e),0))}</strong></p>${addButton}${rows.map(renderDayEntry).join('')}`
     : `<p>${off?escapeHtml(absenceLabel(selectedDate)):'Aucune heure enregistrée.'}</p>
@@ -914,7 +914,7 @@ function updateEntryTotal(){
   $$('[data-clear-time]').forEach(button=>{button.disabled=!$('#'+button.dataset.clearTime).value});
   const resetting=editingEntryId&&isEmptyEntryDraft(temp);
   $('#entrySaveNext').hidden=!!resetting||!activeFarms().length;
-  $('#entrySubmit').textContent=resetting?'Remettre cette saisie à zéro':editingEntryId?'Mettre à jour la saisie':'Enregistrer le créneau';
+  $('#entrySubmit').textContent=resetting?'Remettre cette saisie à zéro':editingEntryId?'Mettre à jour la saisie':'Enregistrer mes heures';
 }
 function changeMonth(delta){activeMonth=new Date(activeMonth.getFullYear(),activeMonth.getMonth()+delta,1);selectedDate=isoDate(activeMonth);renderAll()}
 function escapeHtml(v=''){return String(v).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
