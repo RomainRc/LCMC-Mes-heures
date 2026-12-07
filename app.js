@@ -378,12 +378,34 @@ clientCard.addEventListener('keydown',event=>{
   moveHomeClient(event.key==='ArrowLeft'?-1:1);
 });
 
-function renderHomeDayOff(){
-  const today=isoDate(new Date()),worked=state.entries.some(entry=>entry.date===today),off=isNonWorkingDay(today),button=$('#homeDayOff');
-  button.disabled=false;button.classList.toggle('is-day-off',off);button.setAttribute('aria-pressed',String(off));
+function renderHomeDay(){
+  const today=isoDate(new Date()),entries=state.entries.filter(entry=>entry.date===today);
+  const off=isNonWorkingDay(today),button=$('#homeDayOff');
+  button.classList.toggle('is-day-off',off);button.setAttribute('aria-pressed',String(off));
   button.querySelector('span').textContent=off?absenceLabel(today)+' ✓':'Non travaillé';
   button.title='Choisir le motif d’une journée ou d’une semaine non travaillée';
+  $('#todayLabel').textContent=capitalize(formatDate(today));
+  $('#homeDayHours').textContent=displayHours(reportMinutes(entries)/60);
+  $('#homeAddLabel').textContent=activeFarms().length?'Ajouter un créneau':`Ajouter mon premier ${contactNoun()}`;
+  const visits=[];
+  for(const entry of entries){
+    for(const period of ['morning','afternoon']){
+      const start=entry[period+'Start'],end=entry[period+'End'];
+      if(start&&end)visits.push({entry,start,end});
+    }
+  }
+  visits.sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end));
+  $('#homeVisits').innerHTML=visits.length?visits.map(({entry,start,end})=>{
+    const name=escapeHtml(getFarm(entry.farmId).name),time=escapeHtml(start+'–'+end);
+    return `<button class="home-visit" type="button" data-home-edit="${escapeHtml(entry.id)}" aria-label="Modifier ${name}, ${time}">
+      <span class="visit-time">${time}</span><strong>${name}</strong><svg class="ui-icon" aria-hidden="true"><use href="#ui-chevron"/></svg>
+    </button>`;
+  }).join(''):'';
 }
+$('#homeVisits').onclick=event=>{
+  const button=event.target.closest('[data-home-edit]');
+  if(button)openEntry(isoDate(new Date()),button.dataset.homeEdit);
+};
 function renderRecent(){
   const rows=[...state.entries].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
   $('#recentEntries').innerHTML=rows.length?rows.map(e=>{
@@ -556,11 +578,10 @@ function renderAll(){
   renderStats();
   renderHomeClients();
   renderRecent();
-  renderHomeDayOff();
+  renderHomeDay();
   renderRepeatShortcut();
   renderProfile();
   $('#rateInput').value=state.rate;
-  $('#todayLabel').textContent=capitalize(new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}));
   renderEntryFarmOptions($('#entryFarm').value,editingEntryId?state.entries.find(entry=>entry.id===editingEntryId):null);
   renderTab($('.nav-button.active').dataset.view);
   document.dispatchEvent(new Event('lcmc:state-rendered'));
@@ -573,7 +594,7 @@ function navigate(view){
     if(active)button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
   });
-  if(view==='home')renderHomeClients();
+  if(view==='home'){renderHomeClients();renderHomeDay()}
   else renderTab(view);
   scrollTo({top:0,behavior:'auto'});
 }

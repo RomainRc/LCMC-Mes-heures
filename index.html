@@ -10,7 +10,7 @@
   <link rel="icon" type="image/webp" href="header-icon.webp">
   <link rel="stylesheet" href="styles.css?v=20260920-2">
   <link rel="stylesheet" href="theme-v2.css?v=20261102-1">
-  <link rel="stylesheet" href="lcmc-ui.css?v=20261207-3">
+  <link rel="stylesheet" href="lcmc-ui.css?v=20261207-4">
 </head>
 <body>
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -54,6 +54,14 @@
 
     <main id="appMain">
       <section class="view active" id="homeView">
+        <section class="card quick-card action-panel">
+          <h1 class="today-heading"><svg class="ui-icon" aria-hidden="true"><use href="#ui-calendar"/></svg><span id="todayLabel"></span><strong id="homeDayHours" aria-label="Heures du jour">0 h</strong></h1>
+          <button class="primary-button home-add-button" type="button" data-open-entry><span class="action-symbol"><svg class="ui-icon" aria-hidden="true"><use href="#ui-plus"/></svg></span><span id="homeAddLabel">Ajouter un créneau</span><svg class="ui-icon action-arrow" aria-hidden="true"><use href="#ui-chevron"/></svg></button>
+          <div id="homeVisits" class="home-visits" aria-label="Passages du jour"></div>
+          <button class="home-repeat-button" id="homeRepeatButton" type="button" hidden><svg class="ui-icon" aria-hidden="true"><use href="#ui-copy"/></svg><span>Reprendre la dernière saisie</span><svg class="ui-icon action-arrow" aria-hidden="true"><use href="#ui-chevron"/></svg></button>
+          <button class="home-day-off" id="homeDayOff" type="button" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#ui-off"/></svg><span>Non travaillé</span></button>
+          <button class="home-pdf-button" id="homePdfButton" type="button" data-export-pdf><svg class="ui-icon" aria-hidden="true"><use href="#ui-pdf"/></svg><span>Aperçu PDF</span></button>
+        </section>
         <section class="monthly-summary" aria-label="Résumé du mois">
           <div class="stats-grid">
             <article class="stat stat-primary hours-stat"><svg class="ui-icon" aria-hidden="true"><use href="#ui-clock"/></svg><span>Heures du mois</span><strong id="statHours">0 h</strong></article>
@@ -85,13 +93,6 @@
             </table>
           </div>
           <p class="client-summary-empty" id="homeClientEmpty"></p>
-        </section>
-        <section class="card quick-card action-panel">
-          <h1 class="today-heading"><svg class="ui-icon" aria-hidden="true"><use href="#ui-calendar"/></svg><span id="todayLabel"></span></h1>
-          <button class="primary-button home-add-button" type="button" data-open-entry><span class="action-symbol"><svg class="ui-icon" aria-hidden="true"><use href="#ui-plus"/></svg></span><span>Ajouter mes heures</span><svg class="ui-icon action-arrow" aria-hidden="true"><use href="#ui-chevron"/></svg></button>
-          <button class="home-repeat-button" id="homeRepeatButton" type="button" hidden><svg class="ui-icon" aria-hidden="true"><use href="#ui-copy"/></svg><span>Reprendre la dernière saisie</span><svg class="ui-icon action-arrow" aria-hidden="true"><use href="#ui-chevron"/></svg></button>
-          <button class="home-day-off" id="homeDayOff" type="button" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#ui-off"/></svg><span>Non travaillé</span></button>
-          <button class="home-pdf-button" id="homePdfButton" type="button" data-export-pdf><svg class="ui-icon" aria-hidden="true"><use href="#ui-pdf"/></svg><span>Aperçu PDF</span></button>
         </section>
 
         <section class="section-block recent-panel">
@@ -318,7 +319,7 @@
   </form></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="lcmc-system-bars.js?v=20261102-1"></script>
-  <script src="app.js?v=20261207-3"></script>
+  <script src="app.js?v=20261207-4"></script>
 </body>
 </html>
 

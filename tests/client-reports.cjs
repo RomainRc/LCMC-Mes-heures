@@ -241,6 +241,12 @@ async function checkUi() {
     state.lastEntryId='todayA';
     saveState();
     document.querySelector('.nav-button[data-view="home"]').click();
+    expect(select('homeView').firstElementChild.contains(select('homeVisits'))&&select('homeDayHours').textContent==='2 h','La journée et son total doivent apparaître en tête de l’accueil.');
+    const homeVisit=select('homeVisits').querySelector('[data-home-edit="todayA"]');
+    expect(homeVisit.textContent.includes('Ferme A')&&homeVisit.textContent.includes('08:00–10:00'),'Le passage affiche ses horaires et son client.');
+    homeVisit.click();
+    expect(select('entryDialog').open&&editingEntryId==='todayA','Toucher le passage depuis l’accueil doit modifier la bonne saisie.');
+    select('entryDialog').close();
     const card=select('homeClientSummary');
     const named=()=>select('homeClientName').textContent;
     const swipe=(x,y)=>{

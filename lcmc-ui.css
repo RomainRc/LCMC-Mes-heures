@@ -442,3 +442,12 @@ dialog input, dialog select, dialog textarea { font-weight: 525; }
 #farmPickButtons button { max-width: 100%; overflow-wrap: anywhere; }
 .farm-visits { width: 100%; margin: 0; font-variant-numeric: tabular-nums; color: var(--ink); }
 #entryFarmLabel[hidden], #farmPicker[hidden], .client-period [hidden] { display: none; }
+
+#homeView .quick-card { margin-bottom: 12px; }
+#homeDayHours { margin-left: auto; padding: 4px 10px; white-space: nowrap; border-radius: 12px; color: #15583b; background: #eaf5e9; font-size: 1rem; }
+.home-visits { display: grid; grid-column: 1 / -1; }
+.home-visits:empty { display: none; }
+.home-visit { display: grid; grid-template-columns: auto minmax(0,1fr) 16px; align-items: center; gap: 12px; min-height: 46px; padding: 8px 4px; background: transparent; color: var(--ink); text-align: left; border: 0; border-bottom: 1px solid var(--line); font: inherit; cursor: pointer; }
+.home-visit strong { overflow-wrap: anywhere; }
+.home-visit .visit-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.home-visit .ui-icon { width: 15px; height: 15px; }
