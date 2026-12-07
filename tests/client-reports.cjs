@@ -88,7 +88,7 @@ async function checkUi() {
     document.querySelector('.nav-button[data-view="calendar"]').click();
     const tapDate=date=>select('calendarGrid').querySelector('[data-date="'+date+'"]').click();
     tapDate(day);
-    expect(select('dayDialog').open&&select('selectedDay').querySelectorAll('[data-day-edit]').length===2,'La date doit ouvrir les deux interventions.');
+    expect(select('dayDialog').open&&!select('calendarAbsence')&&select('selectedDay').querySelectorAll('[data-day-edit]').length===2,'La date doit ouvrir les deux interventions.');
     select('dayDialog').querySelector('[data-close-dialog]').click();tapDate(day);
     expect(select('dayDialog').open,'Toucher la même date doit rouvrir le détail.');
     select('dayDialog').querySelector('[data-day-edit="eb"]').click();
@@ -102,7 +102,7 @@ async function checkUi() {
     await new Promise(resolve=>setTimeout(resolve,240));
     select('dayDialog').querySelector('[data-close-dialog]').click();tapDate('2026-12-02');
     expect(select('dayDialog').open&&select('addSelectedDayHours')&&!select('dayDialog').querySelector('[data-day-edit]'),'Une journée vide propose une nouvelle saisie.');
-    select('calendarAbsence').click();
+    select('nonWorkingDay').click();
     select('absenceScope').value='week';select('absenceReason').value='';select('absenceReason').dispatchEvent(new Event('change'));select('customReason').value='Formation privée';select('absenceForm').requestSubmit();
     expect(state.nonWorkingDays.length===6 && !state.nonWorkingDays.includes(day) && state.absenceReasons['2026-11-30']==='Formation privée','Absence hebdomadaire incorrecte.');
     expect(select('dayDialog').open&&select('nonWorkingDay').checked,'La journée doit afficher son nouveau statut.');
@@ -166,7 +166,7 @@ async function checkUi() {
     select('replacementForm').requestSubmit();
     const specimen=await currentPdf.file.text();
     expect(!specimen.includes('/HoursLogo'),'La feuille de remplacement conserve sa propre présentation.');
-    expect(currentPdf.name.startsWith('remplacement-')&&specimen.includes(hex('Camille Martin'))&&specimen.includes(hex('LCMC Mes Heures'))&&specimen.includes(hex('Feuille de remplacement'))&&specimen.includes(hex('Adhérent témoin'))&&specimen.includes(hex('1,50'))&&specimen.includes(hex('0,50'))&&!specimen.includes(hex('Confidentiel B')),'La feuille doit isoler le client et respecter la répartition des heures.');
+    expect(currentPdf.name.startsWith('remplacement-')&&specimen.includes(hex('Camille Martin'))&&specimen.includes(hex('Service de'))&&specimen.includes(hex('Loire-Atlantique'))&&specimen.includes('BI /W 48 /H 70')&&specimen.includes(hex('Adhérent témoin'))&&specimen.includes(hex('1,50'))&&specimen.includes(hex('0,50'))&&!specimen.includes(hex('Confidentiel B')),'La feuille doit isoler le client et respecter la répartition des heures.');
     select('pdfPreview').close();select('replacementDialog').close();
     openReplacement('2028-02');
     expect(!select('replacementMember').value&&!select('replacementAddress').value&&select('replacementOptions').hidden,'La feuille vierge contient des coordonnées d’une autre fiche.');
