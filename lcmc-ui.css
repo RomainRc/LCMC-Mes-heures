@@ -431,3 +431,14 @@ dialog input, dialog select, dialog textarea { font-weight: 525; }
 .day-detail-actions .primary-button { width: auto; margin: 0; }
 .day-detail-actions .text-button { color: #9c3d43; }
 .day-panel .day-off-toggle { flex-direction: row; }
+
+.client-period, .client-period-buttons, #farmPickButtons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.client-period { justify-content: space-between; gap: 10px; margin: 12px 0; }
+.client-period input { width: auto; max-width: 100%; }
+.client-period-buttons button, #farmPickButtons button { font: inherit; font-weight: 700; min-height: 44px; padding: 6px 12px; background: #fff; color: #15583b; border: 1px solid #b6cbbb; border-radius: 12px; cursor: pointer; }
+.client-period-buttons [aria-pressed="true"], #farmPickButtons [aria-pressed="true"] { background: #15583b; border-color: #15583b; color: #fff; }
+#farmPicker { margin-bottom: 14px; }
+#farmPickerLabel { display: block; font-weight: 750; margin-bottom: 6px; }
+#farmPickButtons button { max-width: 100%; overflow-wrap: anywhere; }
+.farm-visits { width: 100%; margin: 0; font-variant-numeric: tabular-nums; color: var(--ink); }
+#entryFarmLabel[hidden], #farmPicker[hidden], .client-period [hidden] { display: none; }

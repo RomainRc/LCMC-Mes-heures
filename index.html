@@ -10,7 +10,7 @@
   <link rel="icon" type="image/webp" href="header-icon.webp">
   <link rel="stylesheet" href="styles.css?v=20260920-2">
   <link rel="stylesheet" href="theme-v2.css?v=20261102-1">
-  <link rel="stylesheet" href="lcmc-ui.css?v=20261207-2">
+  <link rel="stylesheet" href="lcmc-ui.css?v=20261207-3">
 </head>
 <body>
   <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -103,6 +103,15 @@
 
       <section class="view" id="farmsView">
         <div class="page-heading"><div><span class="eyebrow" data-client-text="Mes clients" data-employer-text="Mon travail">Mes clients</span><h1 data-client-text="Exploitations" data-employer-text="Employeurs">Exploitations</h1></div><button class="primary-button compact" id="addFarmButton">+ Ajouter</button></div>
+        <div class="client-period" aria-label="Période des heures par client">
+          <div class="client-period-buttons" role="group" aria-label="Afficher les heures par période">
+            <button type="button" data-farm-period="day" aria-pressed="true">Jour</button>
+            <button type="button" data-farm-period="month" aria-pressed="false">Mois</button>
+            <button type="button" data-farm-period="all" aria-pressed="false">Tout</button>
+          </div>
+          <input type="date" id="farmDay" aria-label="Journée des interventions">
+          <span id="farmPeriodLabel" hidden></span>
+        </div>
         <div id="farmList" class="farm-list"></div>
       </section>
 
@@ -189,7 +198,11 @@
       <div class="dialog-head"><div><span class="eyebrow" id="entryMode">Nouvelle journée</span><h2>Saisir mes heures</h2></div><button class="close-button" type="button" data-close-dialog="entryDialog" aria-label="Fermer">×</button></div>
       <label>Date<input id="entryDate" type="date" required></label>
       <p id="entryNonWorkingNotice" class="day-off-notice" hidden>Cette journée est marquée non travaillée. Enregistrer des heures remplacera ce statut.</p>
-      <label><span data-client-text="Exploitation" data-employer-text="Employeur">Exploitation</span><select id="entryFarm" required></select></label>
+      <label id="entryFarmLabel"><span data-client-text="Exploitation" data-employer-text="Employeur">Exploitation</span><select id="entryFarm" required></select></label>
+      <div id="farmPicker" hidden>
+        <span id="farmPickerLabel" data-client-text="Exploitation" data-employer-text="Employeur">Exploitation</span>
+        <div id="farmPickButtons" role="group" aria-labelledby="farmPickerLabel"></div>
+      </div>
       <p id="deletedFarmNotice" class="deleted-farm-notice" hidden>Cette fiche a été retirée de ta liste. Tu peux encore corriger les heures déjà saisies.</p>
       <div class="resume-notice" id="resumeNotice" hidden>✓ Saisie chargée : tu peux corriger la fiche ou la date sans perdre tes horaires, tes kilomètres ni tes notes.</div>
       <p class="resume-notice" id="entryRepeatNotice" hidden>Horaires et kilomètres repris de la dernière saisie. Vérifie la date et les valeurs avant d’enregistrer.</p>
@@ -305,7 +318,7 @@
   </form></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="lcmc-system-bars.js?v=20261102-1"></script>
-  <script src="app.js?v=20261207-2"></script>
+  <script src="app.js?v=20261207-3"></script>
 </body>
 </html>
 

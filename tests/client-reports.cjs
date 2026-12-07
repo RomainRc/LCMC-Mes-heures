@@ -111,10 +111,10 @@ async function checkUi() {
     // Deux journées multi-exploitations, dont un retour à la première ferme.
     const beforeMulti=structuredClone(state);
     state.farms.push({id:'c',name:'Damien',town:'',color:'#28755b'});
-    async function checkMultiDay(date,visits,expectedTotal){
+    async function checkMultiDay(date,visits,expectedTotal,expectedByFarm){
       tapDate(date);select('addSelectedDayHours').click();
       visits.forEach(([farm,period,start,end],i)=>{
-        select('entryFarm').value=farm;select('entryFarm').dispatchEvent(new Event('change'));
+        select('farmPickButtons').querySelector('[data-pick-farm="'+farm+'"]').click();
         expect(!editingEntryId&&select('entryDate').value===date&&!select('morningStart').value&&!select('afternoonStart').value,'Le créneau suivant doit être vide et garder la date.');
         select(period+'Start').value=start;select(period+'End').value=end;
         select('entryForm').requestSubmit(select(i===visits.length-1?'entrySubmit':'entrySaveNext'));
@@ -130,9 +130,29 @@ async function checkUi() {
       select('morningStart').value='09:00';select('morningEnd').value='10:00';select('entryForm').requestSubmit(select('entrySaveNext'));
       expect(!select('entryError').hidden&&select('morningStart').value==='09:00'&&loadState().entries.length===state.entries.length&&state.entries.filter(e=>e.date===date).length===visits.length,'Un chevauchement doit conserver le brouillon et les passages enregistrés.');
       select('entryDialog').close();select('dayDialog').close();
+      const navigateTo=tab=>document.querySelector('.nav-button[data-view="'+tab+'"]').click();
+      const hoursForCard=id=>select('farmList').querySelector('[data-farm-id="'+id+'"] .farm-totals').textContent;
+      navigateTo('farms');
+      expect(select('farmDay').value===date,'Clients doit ouvrir la journée qui vient d’être saisie.');
+      expectedByFarm.forEach(([farm,hours])=>expect(hoursForCard(farm)===hours,'Mauvaise attribution des heures sur la fiche '+farm));
+      if(visits.length===4){
+        const times=select('farmList').querySelector('[data-farm-id="a"] .farm-visits').textContent;
+        expect(times.includes('08:00–10:00')&&times.includes('14:00–16:00'),'Les deux passages chez la même ferme doivent apparaître.');
+        document.querySelector('[data-farm-period="month"]').click();
+        expect(hoursForCard('a')==='10 h 30'&&hoursForCard('b')==='7 h'&&hoursForCard('c')==='1 h','Les totaux du mois doivent inclure chaque passage une seule fois.');
+        document.querySelector('[data-farm-period="day"]').click();
+        navigateTo('calendar');tapDate(date);
+        select('dayDialog').querySelector('[data-day-edit="'+saved[3].id+'"]').click();
+        select('farmPickButtons').querySelector('[data-pick-farm="b"]').click();
+        select('entryForm').requestSubmit();
+        await new Promise(resolve=>setTimeout(resolve,240));
+        select('dayDialog').close();navigateTo('farms');
+        expect(hoursForCard('a')==='4 h'&&hoursForCard('b')==='3 h'&&hoursForCard('c')==='0 h','Réaffecter un passage doit le retirer de la première fiche et le compter sur la bonne.');
+      }
+      navigateTo('calendar');
     }
-    await checkMultiDay('2026-12-08',[['a','morning','08:00','12:30'],['b','afternoon','14:00','17:00']],'7 h 30');
-    await checkMultiDay('2026-12-09',[['a','morning','08:00','10:00'],['b','morning','10:00','12:00'],['a','afternoon','14:00','16:00'],['c','afternoon','16:00','17:00']],'7 h');
+    await checkMultiDay('2026-12-08',[['a','morning','08:00','12:30'],['b','afternoon','14:00','17:00']],'7 h 30',[['a','4 h 30'],['b','3 h'],['c','0 h']]);
+    await checkMultiDay('2026-12-09',[['a','morning','08:00','10:00'],['b','morning','10:00','12:00'],['a','afternoon','14:00','16:00'],['c','afternoon','16:00','17:00']],'7 h',[['a','4 h'],['b','2 h'],['c','1 h']]);
     state=beforeMulti;saveState();
     const restored=loadState();expect(restored.entries.length===2 && restored.absenceOptions.includes('Formation privée'),'Sauvegarde locale incomplète.');
     const clean=LcmcSyncCore.clean(restored);expect(clean.farms[0].hourlyRate===31.75&&clean.entries[0].hourlyRate===31.75&&clean.absenceReasons['2026-11-30']==='Formation privée','Données omises de la synchronisation.');

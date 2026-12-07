@@ -402,13 +402,45 @@ function renderEntryFarmOptions(selectedId='',historicalEntry=null){
   $('#entryFarm').innerHTML=`<option value="">Choisir un ${noun}</option>`+farms.map(farm=>`<option value="${escapeHtml(farm.id)}">${escapeHtml(farm.name)}${historical&&farm.id===historicalEntry.farmId?' (fiche supprimée)':''}</option>`).join('');
   $('#entryFarm').value=farms.some(farm=>farm.id===selectedId)?selectedId:'';
   $('#deletedFarmNotice').hidden=!(historical&&selectedId===historicalEntry.farmId);
+  const direct=farms.length>1&&farms.length<=5&&!historical;
+  $('#entryFarmLabel').hidden=direct;
+  $('#entryFarm').required=!direct;
+  $('#farmPicker').hidden=!direct;
+  $('#farmPickButtons').innerHTML=direct?farms.map(farm=>`<button type="button" data-pick-farm="${escapeHtml(farm.id)}" aria-pressed="${farm.id===selectedId}">${escapeHtml(farm.name)}</button>`).join(''):'';
+
 }
+let farmPeriod='day';
+$$('[data-farm-period]').forEach(button=>button.onclick=()=>{
+  farmPeriod=button.dataset.farmPeriod;
+  renderFarms();
+});
+$('#farmDay').onchange=event=>{
+  if(!validDayDate(event.target.value)){event.target.value=selectedDate;return}
+  selectedDate=event.target.value;
+  activeMonth=localDate(selectedDate);activeMonth.setDate(1);
+  renderAll();
+};
 function renderFarms(){
-  const farms=activeFarms(),totals=Object.fromEntries(state.farms.map(farm=>[farm.id,0]));
-  state.entries.forEach(entry=>totals[entry.farmId]=(totals[entry.farmId]||0)+hoursFor(entry));
-  $('#farmList').innerHTML=farms.map(farm=>`<article class="farm-item"><span class="farm-color" style="background:${farm.color}"></span><div class="farm-info"><strong>${escapeHtml(farm.name)}</strong><span>${escapeHtml(farm.town||'Commune non renseignée')}</span><span>${euro(farmRate(farm.id))} / h</span></div><div class="farm-actions"><div class="farm-totals">${displayHours(totals[farm.id]||0)}</div><button type="button" class="delete-farm-button" data-delete-farm="${escapeHtml(farm.id)}" aria-label="Supprimer ${escapeHtml(farm.name)}">Supprimer</button></div><div class="client-tools"><button type="button" data-client-entry="${escapeHtml(farm.id)}">Saisir</button><button type="button" data-client-edit="${escapeHtml(farm.id)}">Modifier le taux horaire</button><button type="button" data-client-report="${escapeHtml(farm.id)}">Relevé / PDF</button></div></article>`).join('')||`<div class="empty">Aucun ${contactNoun()} dans ta liste. Appuie sur « + Ajouter » pour en créer un.</div>`;
+  const farms=activeFarms(),month=isoDate(activeMonth).slice(0,7);
+  const daily=farmPeriod==='day',monthly=farmPeriod==='month';
+  const byFarm=new Map();
+  for(const entry of state.entries){
+    if(daily&&entry.date!==selectedDate||monthly&&!entry.date.startsWith(month+'-'))continue;
+    if(!byFarm.has(entry.farmId))byFarm.set(entry.farmId,[]);
+    byFarm.get(entry.farmId).push(entry);
+  }
+  $$('[data-farm-period]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.farmPeriod===farmPeriod)));
+  $('#farmDay').value=selectedDate;
+  $('#farmDay').hidden=!daily;
+  $('#farmPeriodLabel').hidden=daily;
+  $('#farmPeriodLabel').textContent=monthly?pdfMonthLabel(month):'Depuis le début';
+  $('#farmList').innerHTML=farms.map(farm=>{
+    const visits=byFarm.get(farm.id)||[];
+    const total=reportMinutes(visits);
+    const schedules=daily&&visits.length?visits.sort(compareEntryStarts).map(entry=>escapeHtml(formatSchedule(entry))).join(' · '):'';
+    return `<article class="farm-item" data-farm-id="${escapeHtml(farm.id)}"><span class="farm-color" style="background:${farm.color}"></span><div class="farm-info"><strong>${escapeHtml(farm.name)}</strong><span>${escapeHtml(farm.town||'Commune non renseignée')}</span><span>${euro(farmRate(farm.id))} / h</span></div><div class="farm-actions"><div class="farm-totals">${displayHours(total/60)}</div><button type="button" class="delete-farm-button" data-delete-farm="${escapeHtml(farm.id)}" aria-label="Supprimer ${escapeHtml(farm.name)}">Supprimer</button></div>${schedules?`<p class="farm-visits">${schedules}</p>`:''}<div class="client-tools"><button type="button" data-client-entry="${escapeHtml(farm.id)}">Ajouter des heures</button><button type="button" data-client-edit="${escapeHtml(farm.id)}">Modifier le taux horaire</button><button type="button" data-client-report="${escapeHtml(farm.id)}">Relevé / PDF</button></div></article>`;}).join('')||`<div class="empty">Aucun ${contactNoun()} dans ta liste. Appuie sur « + Ajouter » pour en créer un.</div>`;
   $$('[data-client-edit]').forEach(b=>b.onclick=()=>openFarmForm(b.dataset.clientEdit));
-  $$('[data-client-entry]').forEach(b=>b.onclick=()=>openEntry(isoDate(new Date()),null,null,b.dataset.clientEntry));
+  $$('[data-client-entry]').forEach(b=>b.onclick=()=>openEntry(daily?selectedDate:isoDate(new Date()),null,null,b.dataset.clientEntry));
   $$('[data-client-report]').forEach(b=>b.onclick=()=>openClientReport(b.dataset.clientReport));
   $$('[data-delete-farm]').forEach(button=>button.onclick=()=>requestFarmDeletion(button.dataset.deleteFarm));
 }
@@ -837,7 +869,7 @@ function startNextEntry(saved){
   notice.textContent=getFarm(saved.farmId).name+' · '+formatSchedule(saved)+' enregistré.';
   notice.hidden=false;
   $('#entryForm').scrollTop=0;
-  $('#entryFarm').focus({preventScroll:true});
+  ($('#farmPicker').hidden?$('#entryFarm'):$('#farmPickButtons button'))?.focus({preventScroll:true});
 }
 function bindEditButtons(){$$('[data-edit]').forEach(b=>b.onclick=()=>openEntry(state.entries.find(e=>e.id===b.dataset.edit)?.date||isoDate(new Date()),b.dataset.edit))}
 function readEntryDraft(){
@@ -887,6 +919,13 @@ $('#entryForm').addEventListener('invalid',event=>{
   event.preventDefault();
   showEntryError({message:event.target.validationMessage||'Vérifie ce champ avant d’enregistrer.',fields:[event.target.id]});
 },true);
+$('#farmPickButtons').onclick=event=>{
+  const button=event.target.closest('button[data-pick-farm]');
+  if(!button)return;
+  $('#entryFarm').value=button.dataset.pickFarm;
+  $('#entryFarm').dispatchEvent(new Event('change'));
+  $('#farmPickButtons button[aria-pressed="true"]')?.focus({preventScroll:true});
+};
 for(const field of ['entryDate','entryFarm']){
   $('#'+field).addEventListener('change',()=>{clearEntryError();renderEntryContext();updateEntryTotal()});
 }
