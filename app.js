@@ -478,8 +478,6 @@ function renderSelectedDay(){
        <label class="day-off-toggle ${off?'is-checked':''}" for="nonWorkingDay">
          <input id="nonWorkingDay" type="checkbox" ${off?'checked':''}><span>Journée non travaillée</span>
        </label>`;
-  detail.insertAdjacentHTML('beforeend',`<button class="absence-edit" id="calendarAbsence" type="button">${off?'Modifier le motif ou la période':'Choisir une journée ou une semaine non travaillée'}</button>`);
-  $('#calendarAbsence').onclick=()=>openAbsence(selectedDate);
   const dayOff=$('#nonWorkingDay');
   if(dayOff)dayOff.onchange=()=>{
     if(dayOff.checked){dayOff.checked=false;openAbsence(selectedDate)}
@@ -1047,7 +1045,12 @@ function createReportCanvas(){
     pdf+=offsets.slice(1).map(offset=>`${String(offset).padStart(10,'0')} 00000 n \n`).join('');
     return pdf+`trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   }
-  return {text,box,rule,wrap,textWidth,drawHoursLogo,endPage,finish};
+  function drawReplacementMark(x,y,width,height){
+    // Emblème isolé du recto fourni. Le PDF ne contient aucune donnée du document photographié.
+    const pixels='78daed99f95b54f719c5ff969ac4569398dac6246d9aa6311597a8b8ef111091457605641101110101050401d14164915dd941046411144410944576440111907d35fdccdc748ac00c334329f9a1f37c9f79eec09df99efb2ee79cf7de5f7ef9ffeb7ffd2a6fa87e58f3746272e2b700a6ed4d47787672506a744be7abdf029eecf2876681aefabe8e290fefff16f05c4b8fdbe668b4d95edf334eb4e460068687ec6e786fb0d5d964a76be0ebd4d5f77669f1bc7adb651a70fe5bf3837f3ff9b3f645bbda974d4b8be74943f5e10ba7bed0dfb64a4f7dbb93515a49fea26e373c3a3238323c343a3236313efbbfddef7a130ab3769d3501cce77aea6ad647af24dfeaec5dac94bd1b1a78d1de92569277fb4116fb663e2ecca978942b5919a50577cb1e44e4247bc48ab6391a2ed3545ba9b3f92be33d46fee7d24bf387c74617034f73673b5bfbdc0eb3bae66971f5021d6d1ee8466b5330bcebf93818fa396b79da50c99fe9aa2f3fb2f12be3bdea0e86a76ff844e6a4dc7f5a92555654525755d15853d954d7d2d9ded1dbbd40c2044f4c5ec6a9eb5e3f5a69ad31def399eed6d5063b56e96d23351cfcd160c7ca635bbe36d9fb67c35dbfd358c702d57a1b9d3de7ccf6ba981ff33e035adb106fe0b94507fb2745deca4dcda97838363ea6329eead686f0eca47d2e27c020ec387b01f20f477f9af6519dc4713eeb2fa6fbd75a6952543f9dd63be265677dfda22833e16577a7ca786adb9a2e27461c70b590054658644afe099febaa13c61d4ec6e76f05d5b435aa8ce7457b3371a63ce46fa7e02256306759fdf3f7efdfab86e7cdbb9ea8fb69f3c6e763adf58ae021440bc403bdc415641e749b07cf2747362888e7f8e5b388afcaf9a2f6227252342e58cbdf8892160ea617f6ec458742117995a5fd43832ae2111b9ba4436e96f3d6f3320d350e3e3db6454eeebe34da6d70d929262f1d22520d4f7b77275fd7f576f864be0e526441539012ceadbca1462918b0e8c0f060496d654c7e867bcc35c80d2150bc743fd6faa09c48225fffc6743fa40a99dfcc4aa4a4a94c05c14c4d4d35bc6e8b2fbc6b19ecb1dbd96c85cee619f42290f38a0f4b8592fed3f19d302107e081baa95e0040861bed74bfb738fcadd901a81b43e218e61f9a75a7b4ae0a99561052fdabd69bf712f92e7a24b3388d76b3e9f4bf7032a1003cc0d6596babd91cfdf1d41150413b58234aebaf6607be3f79f8a09ba553f895e0b458aeba7f58a1c2a6fe8bab2b6c4497f84d392dc3be2ce94782c64750fd602906b0c668cf72ed4d44ec6b937de48b38f3dfbf991fdce56c8a168b32e2a9a29efe3ec595223a2f9d74afb7d5c14bc8611e6969a15c1c13b7df6b6f6277f1225c12485cd4af79d4dfbee9b4aea1df5986115256dfdea22037f60d0ea497e47bc68ab6d8ebf32372aa974dd14d0e88891cd995e227e67a3e8e5c6cd69322b40cbfa7608898ef2273539d2303a8c379e4524f9df258a9b34511a2a6ebe914ea13ef81d91e9f98509c7c30c337eeded6b964af08bd28ac1afbce84fad26285cfca941a4688e4f3967a4c291444b7fe5724fe4bc3dd3fbb5b510641a931c4bf67e09d52c408b173158c7beed1d7f69f3fb9faf84e6a556530543ba65794191f907c2b2433e1f18b67234ada6c5894928bcc4dc173da87fa6014e91a95f1e012993e28638c6b6c7e464d5bd3c4e4a4b2f30578b01c0c9e3bcf9ae016203415902cd7def88dc93e2d4f5bca26a93897e62aa82a7bab30f9ccb640240b9a65e8c3736217577fc8ccf2d7479aebc914d3bd63981fa5c8af2516e7a886072da384e0d2ad678e4b591192816ad65a6911ab79d3f791a61a677239fabe4ecc1ae0215905558f1b5fb731f8ab101f86cde0f458c6f3fff4b5169c2cd64a7587e3581a7954a9b3192e45204e5ebd804630c479c587305aa214ad5daadc2982acfa06fbafa6c61090e9fe81c8509ca8f6bcd4c7e87aec923d0ca6e961632dbac86859545d0e18d5822366a1b1d1c4a26ce9d66810b2081ee4524e1509e7809985caf38e75310b70655a81768614761a73be18dbf9412ca20066baa6cb51907f586800f80bfded9f4a66d80db63abb9d4d3de344246b81d37d7ed5636a003cab244e4cc1b642178493190669018ed141782cf7e923c53574c66b6c629c1242f8b4bdec1071ae5a29da11e45eb0afe2aab338ccefa43eca63ac9bb76e27a7a6d89d06c78c098babc02876f4bc492bc98309d75a6a1276a5f04c9f8384bb1f902a25f4a2bd45baf50c092395ec0b35c17b5d7d3d086e73477b73673b48aa5b1b21e727f5cf130ab3685598504e7c56e96f9b53f1974baa8ec6e7bbe0d97ac6000aaa6caa13cc3311c0f8cd6950c1d9d2f9aaa9e3e593fa6a0a86a9ade8797956d903f49d7e3f75dd6b3a05cda995b2c5426c17c53788b437e1131cc2fc982fdaba5e1307fc4f52718e3c27dfde42b5c4e465c417dc05556ec5a33b45d97e8911a601e7e557b2ac5462d2c4d3a2a69a90324e3b11e4c635d265cf9aebb3cb8b0353a2e4e0e91dec07524543cdd3c6daead6065c3d5ae31e1d4cdea5c53027efad91111f60e09f85e995f810467d5f47080d5614dfeecb4ebe961e3b5f6dff7adf12a7fdbae7cda3da4a328e1aca8a8f3056c812b21592894c4a4a82aa520c55cd2fb031ae5157f9a894b8f35debeb5ed3f562b63f273eb2cc2a6227fd17d8c0e39d104ad8c1437c9cc2fd4f04b92bc53fe031f23f27cbaf32e2613f84e0c89ad4e6c4d3f6a68377ec1022a29c7815e7e87a3b0813cdec85c4c372942bd427abc566e021fb30c9dbfe5e9c0344743d234e29ff03f9e0ebf0e1d2e6c54263ccf07bd857748d9659294c7f3a9b91aa390b4c7af0cf5347dca283c512f66fc9504acb20a59b5989ec2bb43348b0f43f586a601ecc035d8dfdcf71bd5835d01222e23067554bf17015e0f7bd13a6f2330e589ac116f72298431a6497c445738d94017575d0cd92a5ee6048b284d69e930d2464b8f1bb13e2072e8129d11d3daadc8f423b2073ccaa7344c02137cb1d678df93584838f6e51c136a28b8835160bef774802699db5f677270ecd1e9981011302894e3c7af1747876b2e2f7eb9095672df5c2423b2076fa2b2227459499e0112ba23d5da382610ce9b20bf186ba2d823d78072de98039674409ff0c5472cd44c0e48e4050cc0ae2e91b143f4029adab62bdecee243eb044f4fdb4eb19f17e49918e61fe40b20ff515d6c9207790185c7632bee2c285ebf93850572c00cc18bbc8296d8851641ecc282d98f35191ac17b44c9458a3e363083dfa8e63f18c0bb10cf638e67d46d7c781598ca5e161cd3ae46e4540907eb12fb5d2222328f80c2dc316123d4ea30e09294aa1fac3afb151880b7b10939f81f051c6b62197a81961995c7121474446ba0eb85ae024f7ba984b9fb02cd35867e8e76c1ee8c63bc164be40a6176256a1a09efe3e18033a2da9ad64dac584f08e0d482dc963b8932e30339ba38f97124299296828a1c75d6e0505a444613338a09817f2fc420a09034953904422d6d9dbcd1004481607d02c0b63d02bf9235e146d828485c99adcf9de098754c3ee25253fcce5a25436cf0b1c49f47d1c9994a9edab69b1b71fdc8bcdcf20530daf5a1738eca8f6a2e4988b214cca863c421ae49a9e1d1a1d1e599c4799f31883f1713c79e1b327913929e50dd5752f9b31a8a80f167da99e830b374e41d2f8baad4172f760eafd7bc5ef162ec66b6272726874a4abf72d9342ef40ffc8d8d8d2e21120d17434e0d052b495ac1901c11a57462316353ee39313ef860696a4ad645535c5acecadcb457d51c912487317f3bf00f9536694';
+    commands.push(`q ${width} 0 0 ${height} ${x} ${y} cm BI /W 48 /H 70 /BPC 8 /CS /RGB /F [/AHx /Fl] ID\n${pixels}>\nEI Q`);
+  }
+  return {text,box,rule,wrap,textWidth,drawHoursLogo,drawReplacementMark,endPage,finish};
 }
 
 // Un seul tableau détaillé sur une feuille A4, même avec plusieurs clients par jour.
@@ -1461,16 +1464,17 @@ function buildReplacementPdf(month,shifts,options){
     lines.forEach((s,i)=>text(s,x+5,y-21-i*(size+1),size,false,ink));
   }
   for(const [p,rows] of pages.entries()){
-    const left=edges[0],right=edges.at(-1),middle=280;
-    rule(left,819,right,819,green,1.8);
-    text('LCMC Mes Heures',left,801,11,true,green);
-    text(label,right,801,11,true,green,'right');
-    text('Feuille de remplacement',left,777,21,true,ink);
-    headerField(left,766,middle-left-8,37,'Agent · nom et prénom',options.agent);
-    headerField(middle,766,right-middle,37,'Adhérent · nom et prénom',options.member);
-    rule(left,729,right,729,'#A7B8AD');
-    headerField(left,727,right-left,38,'Nom et adresse de l’exploitation',options.address);
-    const tableTop=687,body=660,rh=14.5,bottomY=body-rows.length*rh;
+    pdf.drawReplacementMark(30,754,27,40);
+    text('Service de',62,780,11,true,green);text('Remplacement',62,765,11,true,green);
+    text('Loire-Atlantique',62,751,8,false,green);
+    const left=177,mid=359,right=567,top=815,split=775,bottom=721;
+    for(const x of [left,mid,right])rule(x,top,x,bottom,grid);
+    for(const y of [top,split,bottom])rule(left,y,right,y,grid);
+    headerField(left,top,mid-left,top-split,'Agent · nom et prénom',options.agent);
+    headerField(mid,top,right-mid,top-split,'Adhérent · nom et prénom',options.member);
+    headerField(left,split,mid-left,split-bottom,'Mois et année',label);
+    headerField(mid,split,right-mid,split-bottom,'Nom et adresse de l’exploitation',options.address);
+    const tableTop=710,body=683,rh=15,bottomY=body-rows.length*rh;
     box(edges[0],body,edges.at(-1)-edges[0],tableTop-body,'#F1F4F0');
     cells.forEach((lines,i)=>{
       const center=i===0?(edges[0]+edges[2])/2:(edges[i+1]+edges[i+2])/2;
@@ -1570,7 +1574,7 @@ calendarPdf.textContent='PDF';calendarPdf.dataset.exportPdf='';calendarPdf.oncli
 $('#exportButton').insertAdjacentElement('beforebegin',calendarPdf);
 let versionLabel=$('#appVersion');
 if(!versionLabel){versionLabel=document.createElement('p');versionLabel.className='privacy-note';$('#profileView').appendChild(versionLabel);}
-versionLabel.textContent='Version 06.12.2026 · Détail des journées';
+versionLabel.textContent='Version 07.12.2026 · Feuille de remplacement';
 
 // Fusion a trois versions : base synchronisee, appareil, serveur.
 const LcmcSyncCore = (() => {

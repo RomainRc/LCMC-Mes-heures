@@ -343,7 +343,7 @@ dialog input, dialog select, dialog textarea { font-weight: 525; }
 .farm-item { flex-wrap: wrap; }
 .farm-item .farm-info { flex: 1 1 110px; }
 .farm-item .client-tools { display: flex; flex-wrap: wrap; gap: 7px; width: 100%; }
-.client-tools button, .absence-edit { min-height: 42px; padding: 6px 12px; border: 1px solid #c9dbc6; border-radius: 12px; background: #f3f8f0; color: #15583b; font: inherit; font-size: 13px; font-weight: 675; }
+.client-tools button { min-height: 42px; padding: 6px 12px; border: 1px solid #c9dbc6; border-radius: 12px; background: #f3f8f0; color: #15583b; font: inherit; font-size: 13px; font-weight: 675; }
 #clientReportForm, #absenceForm { display: grid; gap: 12px; }
 #clientReportDialog, #absenceDialog, #farmDialog { max-height: 88dvh; overflow-y: auto; }
 #farmForm .inline-check { display: flex; align-items: center; gap: 8px; font-weight: 525; }
@@ -430,4 +430,3 @@ dialog input, dialog select, dialog textarea { font-weight: 525; }
 .day-detail-actions .primary-button { width: auto; margin: 0; }
 .day-detail-actions .text-button { color: #9c3d43; }
 .day-panel .day-off-toggle { flex-direction: row; }
-.day-panel .absence-edit { margin-top: 8px; }
