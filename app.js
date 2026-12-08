@@ -1322,8 +1322,16 @@ function buildMonthlyFarmPdf(entries,month){
   const table=monthlyFarmTable(entries,month);
   const pdf=createReportCanvas(), {text,box,rule,wrap,textWidth}=pdf;
   const green='#1B6048',ink='#213C44',muted='#526B70',line='#AABDB5',white='#FFFFFF';
-  const columns=[...table.farms.entries()];
-  const pages=Math.max(1,Math.ceil(columns.length/5));
+  const all=[...table.farms.entries()];
+  const recorded=new Set(table.days.flatMap(day=>[...day.byFarm.keys()]));
+  const used=all.filter(([id])=>recorded.has(id));
+  const idle=all.filter(([id])=>!recorded.has(id));
+  const portraitCapacity=6, landscapeCapacity=10;
+  // Une fiche sans saisie peut compléter la grille, sans imposer une deuxième feuille.
+  const columns=used.length&&all.length>landscapeCapacity?used:[...used,...idle];
+  const pages=Math.max(1,Math.ceil(columns.length/landscapeCapacity));
+  const landscape=Math.ceil(columns.length/pages)>portraitCapacity;
+  const pageWidth=landscape?842:595, pageHeight=landscape?595:842;
   const monthLabel=pdfMonthLabel(isoDate(month).slice(0,7));
   const weekDays=['Dim.','Lun.','Mar.','Mer.','Jeu.','Ven.','Sam.'];
   function duration(minutes){
@@ -1331,20 +1339,28 @@ function buildMonthlyFarmPdf(entries,month){
     return remainder?hours+' h '+String(remainder).padStart(2,'0'):hours+' h';
   }
   for(let page=0;page<pages;page++){
-    const group=columns.slice(page*5,page*5+5);
-    const left=23,right=572,start=73,dayTotal=455,weekTotal=513,top=748;
+    const group=columns.slice(Math.ceil(page*columns.length/pages),Math.ceil((page+1)*columns.length/pages));
+    const pageDays=table.days.map(day=>{
+      if(!day.byFarm.size)return null;
+      if(pages===1)return day.minutes;
+      const shown=group.filter(([id])=>day.byFarm.has(id));
+      return shown.length?shown.reduce((sum,[id])=>sum+day.byFarm.get(id),0):null;
+    });
+    const left=23,right=pageWidth-23,start=73,weekTotal=right-58,dayTotal=weekTotal-56;
+    const top=pageHeight-(landscape?69:90);
     const count=Math.max(1,group.length), width=(dayTotal-start)/count;
-    const headers=group.map(([,farm])=>wrap(farm.name,width-12,9));
+    const headerSize=width<70?8.5:9;
+    const headers=group.map(([,farm])=>wrap(farm.name,width-5,headerSize));
     const maxLines=Math.min(8,Math.max(1,...headers.map(lines=>lines.length)));
     const headerH=Math.max(32,maxLines*10+12);
-    const body=top-headerH, bottom=87, rowH=(body-bottom)/table.days.length;
+    const body=top-headerH, bottom=landscape?62:87, rowH=(body-bottom)/table.days.length;
     const cell=(value,x,y,size=9,bold=false,color=ink)=>text(value,x,y,size,bold,color,'center');
-    pdf.drawHoursLogo(left,775,36);
-    text('Tableau mensuel par exploitation',69,800,11,false,muted);
-    text(monthLabel,69,776,22,true,green);
+    pdf.drawHoursLogo(left,top+22,36);
+    text('Tableau mensuel par exploitation',69,top+48,11,false,muted);
+    text(monthLabel,69,top+24,22,true,green);
     if(state.profile.name){
       const nameWidth=textWidth(state.profile.name,9);
-      if(nameWidth<230)text(state.profile.name,right,781,9,false,ink,'right');
+      if(nameWidth<230)text(state.profile.name,right,top+29,9,false,ink,'right');
     }
     box(left,body,right-left,headerH,green);
     const headerMid=body+headerH/2-3;
@@ -1356,7 +1372,7 @@ function buildMonthlyFarmPdf(entries,month){
       const visible=lines.slice(0,maxLines);
       if(visible.length<lines.length)visible[maxLines-1]=visible[maxLines-1].slice(0,-3)+'...';
       const center=start+(i+.5)*width;
-      visible.forEach((s,j)=>cell(s,center,headerMid+(visible.length-1)*5-10*j,9,false,white));
+      visible.forEach((s,j)=>cell(s,center,headerMid+(visible.length-1)*5-10*j,headerSize,false,white));
     });
     table.days.forEach((day,i)=>{
       const y=body-i*rowH, base=y-rowH/2-3;
@@ -1372,23 +1388,30 @@ function buildMonthlyFarmPdf(entries,month){
           if(j)rule(start+j*width,y,start+j*width,y-rowH,line,.35);
         });
       }
-      if(day.byFarm.size)cell(duration(day.minutes),(dayTotal+weekTotal)/2,base,9,true);
+      if(pageDays[i]!==null)cell(duration(pageDays[i]),(dayTotal+weekTotal)/2,base,9,true);
       rule(left,y-rowH,weekTotal,y-rowH,line,.35);
     });
     table.weeks.forEach(week=>{
       const y=body-week.first*rowH, h=week.count*rowH;
       box(weekTotal,y-h,right-weekTotal,h,'#E7F1EC');
       rule(left,y,right,y,green,.72);
-      if(week.worked)cell(duration(week.minutes),(weekTotal+right)/2,y-h/2-3,9,true,green);
+      const days=pageDays.slice(week.first,week.first+week.count).filter(minutes=>minutes!==null);
+      if(days.length)cell(duration(days.reduce((sum,m)=>sum+m,0)),(weekTotal+right)/2,y-h/2-3,9,true,green);
     });
     box(left,bottom-26,right-left,26,green);
     for(const x of [left,start,dayTotal,weekTotal,right])rule(x,body,x,bottom,line,.55);
     text('Mois',left+5,bottom-16,9,true,white);
     group.forEach(([,farm],i)=>cell(duration(farm.minutes),start+(i+.5)*width,bottom-16,9,true,white));
-    cell(duration(table.total),(dayTotal+right)/2,bottom-16,11,true,white);
-    text(pages>1?'Totaux du jour, de la semaine et du mois toutes exploitations comprises.':'Les semaines commencent le lundi. Seules les heures du mois sont comptées.',left,43,8,false,muted);
-    if(pages>1)text('Page '+(page+1)+' / '+pages,right,26,8,false,muted,'right');
-    pdf.endPage();
+    const pageTotal=group.reduce((sum,[,farm])=>sum+farm.minutes,0);
+    cell(duration(pageTotal),(dayTotal+right)/2,bottom-16,11,true,white);
+    if(pages===1){
+      text('Les semaines commencent le lundi. Seules les heures du mois sont comptées.',left,bottom-42,8,false,muted);
+    }else{
+      text('Sous-totaux des exploitations de cette page.',left,bottom-40,8,false,muted);
+      if(page===pages-1)text('Total du mois (toutes exploitations)   '+duration(table.total),left,bottom-53,9,true,green);
+      text('Page '+(page+1)+' / '+pages,right,bottom-40,8,false,muted,'right');
+    }
+    pdf.endPage(pageWidth,pageHeight);
   }
   return pdf.finish();
 }

@@ -234,6 +234,17 @@ async function checkUi() {
     select('pdfLayout').dispatchEvent(new Event('change'));
     const matrixPdf=await currentPdf.file.text();
     expect(currentPdf.name.startsWith('tableau-exploitations-2026-12-')&&matrixPdf.includes(hex('Tableau mensuel par exploitation'))&&matrixPdf.includes(hex('Ferme A'))&&matrixPdf.includes(hex('Confidentiel B')),'Le choix du modèle doit changer le document imprimable.');
+    const originalFarms=state.farms;
+    state.farms=Array.from({length:6},(_,i)=>({id:'matrix'+i,name:'Ferme '+i}));
+    const singleFarm=buildMonthlyFarmPdf([entry('test-matrix','matrix5',day)],localDate(day));
+    expect(singleFarm.includes('/Count 1 ')&&singleFarm.includes('/MediaBox [0 0 595 842]')&&singleFarm.indexOf(hex('Ferme 5'))<singleFarm.indexOf(hex('Ferme 0')),'Les six exploitations doivent tenir sur une feuille portrait avec la ferme travaillée en premier.');
+    for(let i=6;i<11;i++)state.farms.push({id:'matrix'+i,name:'Ferme '+i});
+    const visits=state.farms.map((farm,i)=>entry('matrix'+i,farm.id,'2026-12-'+String(i+1).padStart(2,'0')));
+    const widePdf=buildMonthlyFarmPdf(visits.slice(0,10),localDate(day));
+    expect(widePdf.includes('/Count 1 ')&&widePdf.includes('/MediaBox [0 0 842 595]'),'Dix exploitations travaillées doivent tenir sur une feuille paysage.');
+    const splitPdf=buildMonthlyFarmPdf(visits,localDate(day));
+    expect(splitPdf.includes('/Count 2 ')&&splitPdf.includes(hex('12 h'))&&splitPdf.includes(hex('10 h'))&&splitPdf.includes(hex('Total du mois (toutes exploitations)   22 h')),'Les sous-totaux des deux feuilles doivent se réconcilier avec le mois.');
+    state.farms=originalFarms;
     const switchPdf=layout=>{select('pdfLayout').value=layout;select('pdfLayout').dispatchEvent(new Event('change'));};
     select('pdfPreview').close();openPdfPreview('2027-01');
     expect(select('pdfLayout').value==='detail','Un nouveau mois doit avoir son propre modèle.');
