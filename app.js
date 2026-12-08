@@ -44,7 +44,7 @@ function renderContactLabels(){
   $('#homeClientNext').setAttribute('aria-label',`${capitalize(noun)} suivant`);
   $('#homeClientPosition').setAttribute('aria-label',`Position du ${noun}`);
   const pdfHint=$('#pdfExportHint');
-  if(pdfHint)pdfHint.textContent=`Une seule feuille A4 en portrait avec les horaires, pauses, ${noun}s, notes et totaux heures/km.`;
+  if(pdfHint)pdfHint.textContent='Dans l’aperçu, choisis le relevé détaillé ou le tableau mensuel par exploitation.';
 }
 function normaliseProfile(profile){
   const field=(value,limit)=>typeof value==='string'?value.trim().replace(/\s+/g,' ').slice(0,limit):'';
@@ -1285,6 +1285,116 @@ function buildHoursPdf(entries, monthDate=activeMonth, clientId=null) {
   return pdf.finish();
 }
 
+function monthlyFarmTable(entries, month) {
+  const year=month.getFullYear(), index=month.getMonth();
+  const length=new Date(year,index+1,0).getDate();
+  const days=[], byDate=new Map(), weeks=[];
+  for(let n=1;n<=length;n++){
+    const date=new Date(year,index,n), key=isoDate(date);
+    if(n===1||date.getDay()===1)weeks.push({first:n-1,count:0,minutes:0,worked:false});
+    const week=weeks.at(-1);
+    week.count++;
+    const day={date,byFarm:new Map(),minutes:0,week,absence:''};
+    days.push(day);
+    byDate.set(key,day);
+  }
+  const farms=new Map();
+  for(const farm of activeFarms()){
+    if(farm.id!=='lcdc'||farm.name!=='Client principal')farms.set(farm.id,{name:farm.name,minutes:0});
+  }
+  for(const entry of entries){
+    const day=byDate.get(entry.date);
+    if(!day)continue;
+    if(!farms.has(entry.farmId))farms.set(entry.farmId,{name:getFarm(entry.farmId).name,minutes:0});
+    const mins=Math.round(hoursFor(entry)*60);
+    day.byFarm.set(entry.farmId,(day.byFarm.get(entry.farmId)||0)+mins);
+    day.minutes+=mins;
+    day.week.minutes+=mins;
+    day.week.worked=true;
+    farms.get(entry.farmId).minutes+=mins;
+  }
+  for(const key of state.nonWorkingDays){
+    const day=byDate.get(key);
+    if(day&&!day.byFarm.size)day.absence=absenceLabel(key);
+  }
+  return {days,weeks,farms,total:weeks.reduce((sum,week)=>sum+week.minutes,0)};
+}
+
+function buildMonthlyFarmPdf(entries,month){
+  const table=monthlyFarmTable(entries,month);
+  const pdf=createReportCanvas(), {text,box,rule,wrap,textWidth}=pdf;
+  const green='#1B6048',ink='#213C44',muted='#526B70',line='#AABDB5',white='#FFFFFF';
+  const columns=[...table.farms.entries()];
+  const pages=Math.max(1,Math.ceil(columns.length/5));
+  const monthLabel=pdfMonthLabel(isoDate(month).slice(0,7));
+  const weekDays=['Dim.','Lun.','Mar.','Mer.','Jeu.','Ven.','Sam.'];
+  function duration(minutes){
+    const hours=Math.floor(minutes/60), remainder=minutes%60;
+    return remainder?hours+' h '+String(remainder).padStart(2,'0'):hours+' h';
+  }
+  for(let page=0;page<pages;page++){
+    const group=columns.slice(page*5,page*5+5);
+    const left=23,right=572,start=73,dayTotal=455,weekTotal=513,top=748;
+    const count=Math.max(1,group.length), width=(dayTotal-start)/count;
+    const headers=group.map(([,farm])=>wrap(farm.name,width-12,9));
+    const maxLines=Math.min(8,Math.max(1,...headers.map(lines=>lines.length)));
+    const headerH=Math.max(32,maxLines*10+12);
+    const body=top-headerH, bottom=87, rowH=(body-bottom)/table.days.length;
+    const cell=(value,x,y,size=9,bold=false,color=ink)=>text(value,x,y,size,bold,color,'center');
+    pdf.drawHoursLogo(left,775,36);
+    text('Tableau mensuel par exploitation',69,800,11,false,muted);
+    text(monthLabel,69,776,22,true,green);
+    if(state.profile.name){
+      const nameWidth=textWidth(state.profile.name,9);
+      if(nameWidth<230)text(state.profile.name,right,781,9,false,ink,'right');
+    }
+    box(left,body,right-left,headerH,green);
+    const headerMid=body+headerH/2-3;
+    cell('Date',(left+start)/2,headerMid,9,true,white);
+    cell('Jour',(dayTotal+weekTotal)/2,headerMid,9,true,white);
+    cell('Semaine',(weekTotal+right)/2,headerMid,9,true,white);
+    if(!group.length)cell('Exploitations',(start+dayTotal)/2,headerMid,9,false,white);
+    headers.forEach((lines,i)=>{
+      const visible=lines.slice(0,maxLines);
+      if(visible.length<lines.length)visible[maxLines-1]=visible[maxLines-1].slice(0,-3)+'...';
+      const center=start+(i+.5)*width;
+      visible.forEach((s,j)=>cell(s,center,headerMid+(visible.length-1)*5-10*j,9,false,white));
+    });
+    table.days.forEach((day,i)=>{
+      const y=body-i*rowH, base=y-rowH/2-3;
+      if(day.absence)box(left,y-rowH,weekTotal-left,rowH,'#EAF1EE');
+      else if(i%2)box(left,y-rowH,weekTotal-left,rowH,'#F5F8F6');
+      text(weekDays[day.date.getDay()]+' '+String(i+1).padStart(2,'0'),left+5,base,8.4,false,ink);
+      if(day.absence){
+        const reason=wrap(day.absence,dayTotal-start-12,8.5).slice(0,2);
+        reason.forEach((s,j)=>cell(s,(start+dayTotal)/2,base+(reason.length-1)*4-j*8,8.5,false,muted));
+      }else{
+        group.forEach(([id],j)=>{
+          if(day.byFarm.has(id))cell(duration(day.byFarm.get(id)),start+(j+.5)*width,base);
+          if(j)rule(start+j*width,y,start+j*width,y-rowH,line,.35);
+        });
+      }
+      if(day.byFarm.size)cell(duration(day.minutes),(dayTotal+weekTotal)/2,base,9,true);
+      rule(left,y-rowH,weekTotal,y-rowH,line,.35);
+    });
+    table.weeks.forEach(week=>{
+      const y=body-week.first*rowH, h=week.count*rowH;
+      box(weekTotal,y-h,right-weekTotal,h,'#E7F1EC');
+      rule(left,y,right,y,green,.72);
+      if(week.worked)cell(duration(week.minutes),(weekTotal+right)/2,y-h/2-3,9,true,green);
+    });
+    box(left,bottom-26,right-left,26,green);
+    for(const x of [left,start,dayTotal,weekTotal,right])rule(x,body,x,bottom,line,.55);
+    text('Mois',left+5,bottom-16,9,true,white);
+    group.forEach(([,farm],i)=>cell(duration(farm.minutes),start+(i+.5)*width,bottom-16,9,true,white));
+    cell(duration(table.total),(dayTotal+right)/2,bottom-16,11,true,white);
+    text(pages>1?'Totaux du jour, de la semaine et du mois toutes exploitations comprises.':'Les semaines commencent le lundi. Seules les heures du mois sont comptées.',left,43,8,false,muted);
+    if(pages>1)text('Page '+(page+1)+' / '+pages,right,26,8,false,muted,'right');
+    pdf.endPage();
+  }
+  return pdf.finish();
+}
+
 function pdfMonthLabel(monthKey){
   const [year,month]=monthKey.split('-');
   return `${capitalize(monthNames[Number(month)-1])} ${year}`;
@@ -1323,6 +1433,7 @@ let currentPdf=null;
 
 function updatePreviewButtons(doc){
   const busy=doc.busy;
+  $('#pdfLayout').disabled=busy;
   for(const id of ['pdfPrint','pdfSave','pdfShare'])$('#'+id).disabled=busy||!doc.ready;
   $('#pdfPrevPage').disabled=busy||doc.page<=0;
   $('#pdfNextPage').disabled=busy||doc.page+1>=doc.count;
@@ -1364,19 +1475,31 @@ async function renderPreviewPage(doc,index){
 }
 function openPdfPreview(monthKey,clientId=null,replacement=null){
   if(previewDialog.open)return;
+  return renderPdfDocument(monthKey,clientId,replacement,'detail');
+}
+$('#pdfLayout').onchange=event=>{
+  if(currentPdf?.monthlyKey)return renderPdfDocument(currentPdf.monthlyKey,null,null,event.target.value);
+};
+function renderPdfDocument(monthKey,clientId,replacement,layout){
   if(currentPdf)resetPdfPreview();
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey)){toast('Choisis un mois');return}
   const entries=entriesForPdfMonth(monthKey).filter(e=>!clientId||e.farmId===clientId);
   if(!replacement&&!entries.length&&(clientId||!state.nonWorkingDays.some(d=>d.startsWith(monthKey+'-')))){toast('Aucune saisie pour ce relevé');return}
   try{
     const month=localDate(monthKey+'-01');
-    const pdf=replacement?buildReplacementPdf(month,replacementDraft,replacement):buildHoursPdf(entries,month,clientId);
+    const matrix=layout==='farms'&&!clientId&&!replacement;
+    let pdf;
+    if(matrix)pdf=buildMonthlyFarmPdf(entries,month);
+    else if(replacement)pdf=buildReplacementPdf(month,replacementDraft,replacement);
+    else pdf=buildHoursPdf(entries,month,clientId);
     const farm=clientId?getFarm(clientId).name:'';
     const slug=farm.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').slice(0,60);
-    const name=(replacement?'remplacement-':'heures-lcmc-')+(slug?slug+'-':'')+monthKey+'-'+Date.now()+'.pdf';
-    const label=(replacement?['Feuille de remplacement',farm].filter(Boolean).join(' · '):(farm||'Tous les '+contactNoun()+'s'))+' · '+pdfMonthLabel(monthKey);
+    const prefix=matrix?'tableau-exploitations-':replacement?'remplacement-':'heures-lcmc-';
+    const name=prefix+(slug?slug+'-':'')+monthKey+'-'+Date.now()+'.pdf';
+    const label=(matrix?'Tableau par exploitation':replacement?['Feuille de remplacement',farm].filter(Boolean).join(' · '):(farm||'Tous les '+contactNoun()+'s'))+' · '+pdfMonthLabel(monthKey);
     const cap=window.Capacitor,native=!!cap?.isNativePlatform?.();
-    const doc={label,name,native,page:0,count:0,ready:false,busy:false};
+    const monthlyKey=!replacement&&!clientId?monthKey:null;
+    const doc={label,name,native,monthlyKey,page:0,count:0,ready:false,busy:false};
     if(native){
       doc.plugin=cap.Plugins?.LcmcPrint||cap.registerPlugin('LcmcPrint');
       doc.data=btoa(pdf);
@@ -1385,12 +1508,14 @@ function openPdfPreview(monthKey,clientId=null,replacement=null){
       doc.url=URL.createObjectURL(doc.file);
     }
     currentPdf=doc;
+    $('#pdfLayoutField').hidden=!monthlyKey;
+    $('#pdfLayout').value=layout;
     $('#pdfPreviewScope').textContent=label;
     $('#pdfPageTools').hidden=true;$('#pdfRetry').hidden=true;
     $('#pdfPreviewStatus').textContent='';
     $('#pdfShare').hidden=!native&&!navigator.canShare?.({files:[doc.file]});
     $('#pdfZoom').textContent='Agrandir';$('#pdfZoom').setAttribute('aria-pressed','false');
-    previewDialog.showModal();
+    if(!previewDialog.open)previewDialog.showModal();
     if(native)return renderPreviewPage(doc,0);
     const frame=document.createElement('iframe');frame.title='Relevé PDF de '+label;
     frame.src=doc.url+'#view=FitH';$('#pdfPaper').replaceChildren(frame);
@@ -1643,7 +1768,7 @@ pdfExportPanel.innerHTML=`<h2 id="pdfExportTitle">Exporter mes heures en PDF</h2
   <button id="profileClientReport" type="button" class="outline-button full" data-client-text="Relevé d’un client" data-employer-text="Relevé d’un employeur">Relevé d’un ${contactNoun()}</button>
   <button id="pdfExportButton" type="button" class="primary-button full" data-export-pdf>Aperçu du PDF</button>
   <button id="profileReplacement" type="button" class="outline-button full">Feuille de remplacement</button>
-  <p id="pdfExportHint">Une seule feuille A4 en portrait : horaires matin/après-midi, pauses, ${contactNoun()}s, notes et totaux heures/km.</p>`;
+  <p id="pdfExportHint">Dans l’aperçu, choisis le relevé détaillé ou le tableau mensuel par exploitation.</p>`;
 $('#backupButton').insertAdjacentElement('beforebegin',pdfExportPanel);
 $('#pdfMonthSelect').addEventListener('change',renderPdfMonthPicker);
 $('#profileReplacement').onclick=()=>openReplacement($('#pdfMonthSelect').value);

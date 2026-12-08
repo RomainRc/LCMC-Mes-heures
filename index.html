@@ -292,6 +292,10 @@
       <div><h2 id="pdfPreviewTitle">Aperçu du PDF</h2><p id="pdfPreviewScope"></p></div>
       <button type="button" class="close-button" data-close-dialog="pdfPreview" aria-label="Fermer l’aperçu">×</button>
     </div>
+    <div id="pdfLayoutField" hidden>
+      <label for="pdfLayout">Modèle de PDF</label>
+      <select id="pdfLayout"><option value="detail">Relevé détaillé</option><option value="farms">Tableau mensuel par exploitation</option></select>
+    </div>
     <div id="pdfPageTools" hidden>
       <button id="pdfPrevPage" type="button" aria-label="Page précédente">‹</button>
       <span id="pdfPageNumber" aria-live="polite"></span>
@@ -319,7 +323,7 @@
   </form></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="lcmc-system-bars.js?v=20261102-1"></script>
-  <script src="app.js?v=20261207-5"></script>
+  <script src="app.js?v=20261208-1"></script>
 </body>
 </html>
 

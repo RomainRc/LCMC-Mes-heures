@@ -177,6 +177,7 @@ async function checkUi() {
       observer.observe(select('pdfPaper'),{childList:true});
     });
     select('clientReportForm').requestSubmit();await imageAdded;
+    expect(select('pdfLayoutField').hidden,'Un relevé individuel ne doit pas proposer les autres exploitations.');
     expect(select('pdfPreview').open&&select('pdfPreviewScope').textContent.includes('Ferme A')&&!saved&&!printed&&!shared,'L’aperçu doit précéder les actions sur le relevé.');
     select('pdfZoom').click();expect(select('pdfPaper').classList.contains('zoomed'),'Agrandissement indisponible.');
     await select('pdfNextPage').onclick();await select('pdfPrevPage').onclick();
@@ -228,6 +229,13 @@ async function checkUi() {
     expect(select('pdfPreview').open&&select('pdfPaper').querySelector('iframe').src.startsWith('blob:'),'L’accueil doit ouvrir l’aperçu du mois.');
     const webPdf=await currentPdf.file.text();
     expect(webPdf.includes(hex('Confidentiel B'))&&webPdf.includes(hex('4 h 00 (4,00 h)')),'L’aperçu mensuel du navigateur doit contenir tous les clients et les heures en centièmes.');
+    expect(!select('pdfLayoutField').hidden&&select('pdfLayout').value==='detail','Le relevé détaillé est le premier modèle du mois.');
+    select('pdfLayout').value='farms';
+    select('pdfLayout').dispatchEvent(new Event('change'));
+    const matrixPdf=await currentPdf.file.text();
+    expect(currentPdf.name.startsWith('tableau-exploitations-2026-12-')&&matrixPdf.includes(hex('Tableau mensuel par exploitation'))&&matrixPdf.includes(hex('Ferme A'))&&matrixPdf.includes(hex('Confidentiel B')),'Le choix du modèle doit changer le document imprimable.');
+    select('pdfLayout').value='detail';select('pdfLayout').dispatchEvent(new Event('change'));
+    expect((await currentPdf.file.text())===webPdf,'Revenir au relevé détaillé doit restituer le document initial.');
     select('pdfPreview').close();
     const busyMonth=Array.from({length:95},(_,i)=>({...entry('many'+i,'a',day),notes:'Intervention '+i}));
     expect(!/\/Count 1\b/.test(buildHoursPdf(busyMonth,localDate(day),'a')),'Un long relevé client doit être paginé.');
