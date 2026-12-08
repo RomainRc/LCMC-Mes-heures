@@ -60,7 +60,7 @@
           <div id="homeVisits" class="home-visits" aria-label="Passages du jour"></div>
           <button class="home-repeat-button" id="homeRepeatButton" type="button" hidden><svg class="ui-icon" aria-hidden="true"><use href="#ui-copy"/></svg><span>Reprendre la dernière saisie</span><svg class="ui-icon action-arrow" aria-hidden="true"><use href="#ui-chevron"/></svg></button>
           <button class="home-day-off" id="homeDayOff" type="button" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#ui-off"/></svg><span>Non travaillé</span></button>
-          <button class="home-pdf-button" id="homePdfButton" type="button" data-export-pdf><svg class="ui-icon" aria-hidden="true"><use href="#ui-pdf"/></svg><span>Aperçu PDF</span></button>
+          <button class="home-pdf-button" id="homePdfButton" type="button" data-export-pdf><svg class="ui-icon" aria-hidden="true"><use href="#ui-pdf"/></svg><span>Aperçu du PDF</span></button>
         </section>
         <section class="monthly-summary" aria-label="Résumé du mois">
           <div class="stats-grid">
@@ -294,7 +294,14 @@
     </div>
     <div id="pdfLayoutField" hidden>
       <label for="pdfLayout">Modèle de PDF</label>
-      <select id="pdfLayout"><option value="detail">Relevé détaillé</option><option value="farms">Tableau mensuel par exploitation</option></select>
+      <select id="pdfLayout">
+        <option value="detail">Relevé détaillé</option>
+        <option value="farms">Tableau mensuel par exploitation</option>
+        <option value="client" data-client-text="Relevé d’un client" data-employer-text="Relevé d’un employeur">Relevé d’un client</option>
+        <option value="replacement">Feuille de remplacement</option>
+      </select>
+      <label id="pdfClientField" hidden><span data-client-text="Client" data-employer-text="Employeur">Client</span><select id="pdfScopeClient"></select></label>
+      <button id="pdfConfigureReplacement" class="outline-button full" type="button" hidden>Renseigner la feuille</button>
     </div>
     <div id="pdfPageTools" hidden>
       <button id="pdfPrevPage" type="button" aria-label="Page précédente">‹</button>
@@ -323,7 +330,7 @@
   </form></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="lcmc-system-bars.js?v=20261102-1"></script>
-  <script src="app.js?v=20261208-1"></script>
+  <script src="app.js?v=20261208-2"></script>
 </body>
 </html>
 
